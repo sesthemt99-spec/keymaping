@@ -1,0 +1,257 @@
+package com.personal.padmapper.ui
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.Display
+import com.personal.padmapper.BuildConfig
+import com.personal.padmapper.IMapperListener
+import com.personal.padmapper.IMapperService
+import com.personal.padmapper.engine.MapperUserService
+import com.personal.padmapper.model.CType
+import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.Presets
+import com.personal.padmapper.model.Profile
+import org.json.JSONArray
+import org.json.JSONObject
+import rikka.shizuku.Shizuku
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.min
+
+/** 설정/프로필 저장소 (항상 최신 값을 읽는다) */
+class Store(ctx: Context) {
+    private val p = ctx.getSharedPreferences("padmapper", Context.MODE_PRIVATE)
+
+    fun profiles(): MutableList<Profile> {
+        val s = p.getString("profiles", null)
+        val list = mutableListOf<Profile>()
+        if (s != null) {
+            val a = JSONArray(s)
+            for (i in 0 until a.length()) list += Profile.fromJson(a.getJSONObject(i))
+        }
+        if (list.isEmpty()) {
+            val pr = Profile(UUID.randomUUID().toString(), "기본 (FPS)")
+            pr.layouts["*"] = Presets.build(1)
+            list += pr
+            saveProfiles(list)
+            activeId = pr.id
+        }
+        return list
+    }
+
+    fun saveProfiles(list: List<Profile>) {
+        val a = JSONArray(); list.forEach { a.put(it.toJson()) }
+        p.edit().putString("profiles", a.toString()).apply()
+    }
+
+    fun saveProfile(pr: Profile) {
+        val list = profiles()
+        val i = list.indexOfFirst { it.id == pr.id }
+        if (i >= 0) list[i] = pr else list += pr
+        saveProfiles(list)
+    }
+
+    var activeId: String
+        get() = p.getString("active", "") ?: ""
+        set(v) { p.edit().putString("active", v).apply() }
+
+    fun active(): Profile {
+        val list = profiles()
+        return list.firstOrNull { it.id == activeId } ?: list.first()
+    }
+
+    var toggleKeys: IntArray
+        get() = ints("toggleKeys", intArrayOf(316, 88))
+        set(v) = putInts("toggleKeys", v)
+
+    var aimToggleKeys: IntArray
+        get() = ints("aimToggleKeys", intArrayOf(41))
+        set(v) = putInts("aimToggleKeys", v)
+
+    var bubbleX: Int
+        get() = p.getInt("bx", 40)
+        set(v) { p.edit().putInt("bx", v).apply() }
+    var bubbleY: Int
+        get() = p.getInt("by", 240)
+        set(v) { p.edit().putInt("by", v).apply() }
+
+    var forcePads: Set<String>
+        get() = p.getStringSet("forcePads", emptySet())?.toSet() ?: emptySet()
+        set(v) { p.edit().putStringSet("forcePads", v).apply() }
+
+    /** 터치 대상 화면: auto(게임이 뜬 화면) / main(태블릿) / ext(외부 모니터) */
+    var displayMode: String
+        get() = p.getString("displayMode", "auto") ?: "auto"
+        set(v) { p.edit().putString("displayMode", v).apply() }
+
+    fun modeName(sig: String): String? = p.getString("mode_$sig", null)
+    fun setModeName(sig: String, name: String) { p.edit().putString("mode_$sig", name).apply() }
+
+    private fun ints(k: String, def: IntArray): IntArray {
+        val s = p.getString(k, null) ?: return def
+        return s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()
+    }
+
+    private fun putInts(k: String, v: IntArray) { p.edit().putString(k, v.joinToString(",")).apply() }
+}
+
+/** 화면 모드 (레노버 데스크탑 모드 on/off 등) 구분 */
+object Screen {
+    class Info(val w: Int, val h: Int, val dpi: Int, val displayId: Int = 0) {
+        val sig get() = "${w}x${h}@$dpi" + if (displayId != 0) "-ext" else ""
+        val short get() = min(w, h)
+    }
+
+    fun info(ctx: Context, displayId: Int = 0): Info {
+        val dm = ctx.getSystemService(DisplayManager::class.java)
+        val d = dm.getDisplay(displayId) ?: dm.getDisplay(Display.DEFAULT_DISPLAY)
+        val m = DisplayMetrics()
+        @Suppress("DEPRECATION") d.getRealMetrics(m)
+        return Info(m.widthPixels, m.heightPixels, m.densityDpi, d.displayId)
+    }
+
+    /** 외부 모니터(HDMI 등) 디스플레이 번호들 */
+    fun externalDisplays(ctx: Context): List<Display> =
+        ctx.getSystemService(DisplayManager::class.java).displays.filter { it.displayId != Display.DEFAULT_DISPLAY }
+
+    /** 데스크탑 모드는 보통 화면 배율(dpi)을 낮춘다 → 기본 dpi 보다 낮으면 데스크탑 모드로 추정 */
+    fun guessName(i: Info): String {
+        if (i.displayId != 0) return "외부 모니터 (${i.w}×${i.h})"
+        val base = DisplayMetrics.DENSITY_DEVICE_STABLE
+        val mode = if (i.dpi < base - 8) "데스크탑 모드" else "태블릿 모드"
+        val orient = if (i.w >= i.h) "가로" else "세로"
+        return "$mode ($orient)"
+    }
+
+    fun name(ctx: Context, store: Store, i: Info = info(ctx)): String = store.modeName(i.sig) ?: guessName(i)
+}
+
+/** 프로필 + 현재 화면 → 엔진 설정 JSON (픽셀 좌표) */
+object ConfigBuilder {
+    fun build(store: Store, pr: Profile, scr: Screen.Info): String {
+        val lay = layoutFor(store, pr, scr)
+        val w = scr.w.toFloat(); val h = scr.h.toFloat(); val s = scr.short.toFloat()
+        val cs = JSONArray()
+        for (c in lay.controls) {
+            val o = JSONObject()
+                .put("type", c.type).put("x", (c.x * w).toDouble()).put("y", (c.y * h).toDouble())
+                .put("key", c.key).put("key2", c.key2).put("source", c.source)
+                .put("keys", JSONArray(c.keys.toList()))
+                .put("r", (c.size * s).toDouble()).put("sens", c.sens.toDouble())
+                .put("scene", c.scene).put("target", c.target)
+            if (c.type == CType.MACRO) {
+                val st = JSONArray()
+                c.steps.forEach {
+                    st.put(JSONObject().put("x", (it.x * w).toDouble()).put("y", (it.y * h).toDouble())
+                        .put("hold", it.hold).put("delay", it.delay))
+                }
+                o.put("steps", st)
+            }
+            cs.put(o)
+        }
+        return JSONObject()
+            .put("w", scr.w).put("h", scr.h).put("display", scr.displayId).put("deadzone", pr.deadzone.toDouble())
+            .put("toggleKeys", JSONArray(store.toggleKeys.toList()))
+            .put("aimToggleKeys", JSONArray(store.aimToggleKeys.toList()))
+            .put("forcePads", JSONArray(store.forcePads.toList()))
+            .put("controls", cs).toString()
+    }
+
+    /** 화면 모드별 배치. 처음 보는 모드면 기존 배치를 복사해서 저장한다. */
+    fun layoutFor(store: Store, pr: Profile, scr: Screen.Info): Layout {
+        if (!pr.layouts.containsKey(scr.sig)) {
+            val base = pr.layouts["*"]
+            if (base != null) { pr.layouts.remove("*"); pr.layouts[scr.sig] = base }
+            else pr.layoutFor(scr.sig)
+            store.saveProfile(pr)
+        }
+        return pr.layouts[scr.sig]!!
+    }
+}
+
+/** Shizuku UserService 연결 관리 */
+object Bridge {
+    interface L {
+        fun onConnected() {}
+        fun onDisconnected() {}
+        fun onLearn(key: Int) {}
+        fun onEnabled(on: Boolean) {}
+        fun onForeground(pkg: String) {}
+        fun onLog(msg: String) {}
+    }
+
+    @Volatile var service: IMapperService? = null; private set
+    var enabled = false; private set
+    val logs = ArrayList<String>()
+    private val listeners = CopyOnWriteArrayList<L>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun add(l: L) { listeners.addIfAbsent(l) }
+    fun remove(l: L) { listeners.remove(l) }
+
+    private val remote = object : IMapperListener.Stub() {
+        override fun onLearn(key: Int) { main.post { listeners.forEach { it.onLearn(key) } } }
+        override fun onEnabledChanged(on: Boolean) { main.post { enabled = on; listeners.forEach { it.onEnabled(on) } } }
+        override fun onForegroundApp(pkg: String?) { main.post { listeners.forEach { it.onForeground(pkg ?: "") } } }
+        override fun onLog(msg: String?) {
+            main.post {
+                logs += msg ?: ""; while (logs.size > 30) logs.removeAt(0)
+                listeners.forEach { it.onLog(msg ?: "") }
+            }
+        }
+    }
+
+    private val args by lazy {
+        Shizuku.UserServiceArgs(ComponentName(BuildConfig.APPLICATION_ID, MapperUserService::class.java.name))
+            .daemon(false)
+            .processNameSuffix("engine")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+    }
+
+    private val conn = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (binder == null || !binder.pingBinder()) return
+            val s = IMapperService.Stub.asInterface(binder)
+            service = s
+            try { s.setListener(remote); s.startEngine(); enabled = s.isEnabled } catch (_: Throwable) { }
+            main.post { listeners.forEach { it.onConnected() } }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            service = null; enabled = false
+            main.post { listeners.forEach { it.onDisconnected() } }
+        }
+    }
+
+    fun shizukuRunning(): Boolean = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
+
+    fun shizukuGranted(): Boolean = try {
+        shizukuRunning() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) { false }
+
+    fun bind(): Boolean {
+        if (service != null) return true
+        if (!shizukuGranted()) return false
+        return try { Shizuku.bindUserService(args, conn); true } catch (_: Throwable) { false }
+    }
+
+    fun unbind() {
+        try { service?.stopEngine() } catch (_: Throwable) { }
+        try { Shizuku.unbindUserService(args, conn, true) } catch (_: Throwable) { }
+        service = null; enabled = false
+    }
+
+    fun setEnabled(on: Boolean) { try { service?.setEnabled(on) } catch (_: Throwable) { } }
+    fun setLearning(on: Boolean) { try { service?.setLearning(on) } catch (_: Throwable) { } }
+    fun setConfig(json: String) { try { service?.setConfig(json) } catch (_: Throwable) { } }
+    fun readK2er(): String = try { service?.readK2er() ?: "" } catch (_: Throwable) { "" }
+    fun devices(): String = try { service?.listDevices() ?: "" } catch (_: Throwable) { "" }
+}

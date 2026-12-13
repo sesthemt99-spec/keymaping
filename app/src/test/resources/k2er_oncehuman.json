@@ -1,0 +1,711 @@
+{
+  "deviceType": "Mixed",
+  "scenes": [
+    {
+      "crosshair": {
+        "isVisible": false,
+        "position": {
+          "x": 50.0,
+          "y": 50.0
+        },
+        "shapeType": "UNKNOWN",
+        "size": 1
+      },
+      "enableMouseScrollToSwipe": true,
+      "enableRandomOffset": false,
+      "hideInfo": false,
+      "info": {
+        "showSceneInfo": true,
+        "description": "{{Empty}}",
+        "isShow": true,
+        "mappingType": "Info",
+        "position": {
+          "x": 8.332717,
+          "y": 2.91352
+        },
+        "shortcuts": []
+      },
+      "isDefault": true,
+      "mappings": [
+        {
+          "arcAmplitudeMax": 3.0,
+          "arcAmplitudeMin": 1.0,
+          "changeRadiusShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_SHIFT_LEFT",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "down": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_S",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "enableHumanLikeMovement": false,
+          "enableJitter": true,
+          "enableRadiusChange": false,
+          "holdToChangeRadius": true,
+          "jitterAmplitude": 2.0,
+          "jitterPeriodMs": 500,
+          "left": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_A",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "radiusOffsetValue": -10.0,
+          "randomOffset": 3.0,
+          "releaseDelay": 0,
+          "right": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_D",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "up": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_W",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "angle": 45.0,
+          "frequency": 60,
+          "maxStepSize": 80,
+          "minStepSize": 50,
+          "offset": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "radius": 25.0,
+          "description": "",
+          "isShow": true,
+          "mappingType": "Dpad",
+          "position": {
+            "x": 20.545664,
+            "y": 77.42009
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_W",
+              "modifier": "",
+              "triggerType": "Sync"
+            },
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_A",
+              "modifier": "",
+              "triggerType": "Sync"
+            },
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_S",
+              "modifier": "",
+              "triggerType": "Sync"
+            },
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_D",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_CTRL_LEFT",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 86.1016,
+            "y": 91.72686
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_CTRL_LEFT",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_SPACE",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 94.863014,
+            "y": 69.31507
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_SPACE",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "BUTTON_SECONDARY",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 95.63355,
+            "y": 54.79452
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "BUTTON_SECONDARY",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_R",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 77.35228,
+            "y": 91.96293
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_R",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_1",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 97.58572,
+            "y": 38.43786
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_1",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_1",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 88.49,
+            "y": 39.269405
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_1",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_2",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 88.35779,
+            "y": 47.81629
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_2",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_2",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 97.63855,
+            "y": 38.635532
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_2",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_3",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 79.140465,
+            "y": 40.45662
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_3",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_SHIFT_LEFT",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 93.66438,
+            "y": 85.38813
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_SHIFT_LEFT",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "autoRelease": true,
+          "autoReleaseDelay": 500,
+          "correctionIntercept": 1.55,
+          "correctionSlope": 0.0107,
+          "enableFastTurnProtection": true,
+          "enableOffsetCorrection": false,
+          "hasBoundary": true,
+          "offsetCorrectionMode": "OnlyX",
+          "protectionLevel": 25.0,
+          "radius": 75.0,
+          "recenterDelay": 0,
+          "recenterMode": "Nonstop",
+          "sensitivity": {
+            "x": 1.0,
+            "y": 1.0
+          },
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "BUTTON_TERTIARY",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": false,
+          "mappingType": "Aiming",
+          "position": {
+            "x": 50.94406,
+            "y": 49.863014
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "BUTTON_TERTIARY",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Single",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "BUTTON_PRIMARY",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": true,
+          "mappingType": "Tap",
+          "position": {
+            "x": 83.33333,
+            "y": 75.339836
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "BUTTON_PRIMARY",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_M",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": false,
+          "mappingType": "Tap",
+          "position": {
+            "x": 87.73712,
+            "y": 12.465754
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_M",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_E",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": false,
+          "mappingType": "Tap",
+          "position": {
+            "x": 64.81164,
+            "y": 73.75455
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_E",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        },
+        {
+          "duration": 50,
+          "interval": 100,
+          "isMultiProfile": false,
+          "mode": "Sync",
+          "modeSwitchShortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "profiles": [],
+          "syncReleaseWhileLongPress": true,
+          "shortcut": {
+            "activeMode": "Always",
+            "isSimultaneous": false,
+            "keyName": "KEYCODE_Q",
+            "modifier": "",
+            "triggerType": "Sync"
+          },
+          "description": "",
+          "isShow": false,
+          "mappingType": "Tap",
+          "position": {
+            "x": 57.70548,
+            "y": 73.9504
+          },
+          "shortcuts": [
+            {
+              "activeMode": "Always",
+              "isSimultaneous": false,
+              "keyName": "KEYCODE_Q",
+              "modifier": "",
+              "triggerType": "Sync"
+            }
+          ]
+        }
+      ],
+      "randomOffset": 0.5,
+      "sceneDescription": "",
+      "sceneName": "Scene1",
+      "shortcut": {
+        "activeMode": "Always",
+        "isSimultaneous": false,
+        "keyName": "",
+        "modifier": "",
+        "triggerType": "Sync"
+      }
+    }
+  ],
+  "sharable": true
+}

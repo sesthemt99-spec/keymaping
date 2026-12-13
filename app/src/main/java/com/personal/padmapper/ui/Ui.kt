@@ -1,0 +1,185 @@
+package com.personal.padmapper.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.os.Build
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import com.personal.padmapper.model.CType
+import com.personal.padmapper.model.Control
+import com.personal.padmapper.model.Keys
+import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.Src
+
+fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
+
+fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+const val overlayType: Int = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+
+object Ui {
+    fun themed(ctx: Context): Context =
+        ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+
+    /** 서비스(오버레이)에서도 뜨는 다이얼로그 */
+    fun show(b: AlertDialog.Builder, overlay: Boolean): AlertDialog {
+        val d = b.create()
+        if (overlay) d.window?.setType(overlayType)
+        d.show()
+        return d
+    }
+
+    fun vbox(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(8))
+    }
+
+    fun hbox(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    fun text(ctx: Context, s: String, size: Float = 15f, bold: Boolean = false): TextView = TextView(ctx).apply {
+        text = s; textSize = size
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, ctx.dp(6), 0, ctx.dp(6))
+    }
+
+    fun button(ctx: Context, s: String, onClick: () -> Unit): Button = Button(ctx).apply {
+        text = s; isAllCaps = false
+        setOnClickListener { onClick() }
+    }
+
+    /** 0..steps 슬라이더 → min..max */
+    fun slider(ctx: Context, label: String, min: Float, max: Float, value: Float, fmt: (Float) -> String, onChange: (Float) -> Unit): View {
+        val box = vbox(ctx).apply { setPadding(0, 0, 0, 0) }
+        val t = text(ctx, "$label: ${fmt(value)}")
+        val sb = SeekBar(ctx).apply {
+            this.max = 100
+            progress = (((value - min) / (max - min)) * 100).toInt().coerceIn(0, 100)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    val v = min + (max - min) * p / 100f
+                    t.text = "$label: ${fmt(v)}"
+                    onChange(v)
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        box.addView(t); box.addView(sb)
+        return box
+    }
+
+    /**
+     * 컨트롤러/키보드/마우스에서 버튼 하나를 눌러 키를 지정한다.
+     */
+    fun learnKey(ctx: Context, overlay: Boolean, onKey: (Int) -> Unit) {
+        if (Bridge.service == null) {
+            ctx.toast("먼저 메인 화면에서 '매퍼 시작'을 눌러 주세요 (Shizuku 연결 필요)")
+            return
+        }
+        val tc = themed(ctx)
+        var dialog: AlertDialog? = null
+        val l = object : Bridge.L {
+            override fun onLearn(key: Int) {
+                Bridge.remove(this)
+                Bridge.setLearning(false)
+                dialog?.dismiss()
+                onKey(key)
+            }
+        }
+        Bridge.add(l)
+        Bridge.setLearning(true)
+        dialog = show(AlertDialog.Builder(tc)
+            .setTitle("버튼 지정")
+            .setMessage("게임패드, 키보드 또는 마우스에서\n지정할 버튼을 한 번 누르세요.")
+            .setNegativeButton("취소") { _, _ -> }
+            .setOnDismissListener { Bridge.remove(l); Bridge.setLearning(false) }, overlay)
+    }
+}
+
+/** 컨트롤 배치를 그린다 (편집기와 플레이 중 표시에 공통 사용) */
+class ControlPainter(private val ctx: Context) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ctx.dp(2).toFloat() }
+    private val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = ctx.dp(2).toFloat()
+        pathEffect = DashPathEffect(floatArrayOf(ctx.dp(8).toFloat(), ctx.dp(6).toFloat()), 0f)
+    }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = ctx.dp(13).toFloat()
+        isFakeBoldText = true
+    }
+
+    fun color(c: Control): Int = when (c.type) {
+        CType.TAP -> 0xFF3D5AFE.toInt()
+        CType.STICK -> 0xFF00BFA5.toInt()
+        CType.AIM -> 0xFFFF9100.toInt()
+        CType.MACRO -> 0xFFD500F9.toInt()
+        else -> 0xFF64DD17.toInt()
+    }
+
+    fun label(c: Control): String = when (c.type) {
+        CType.TAP -> listOf(c.key, c.key2).filter { it != 0 }.joinToString("/") { Keys.short(it) }.ifEmpty { "?" }
+        CType.STICK -> when (c.source) { Src.LEFT -> "L스틱"; Src.RIGHT -> "R스틱"; else -> "WASD" }
+        CType.AIM -> if (c.source == Src.MOUSE) "시점·마우스" else "시점·R스틱"
+        CType.MACRO -> "매크로 " + Keys.short(c.key)
+        else -> "▶${c.target + 1} " + Keys.short(c.key)
+    }
+
+    /** 화면상 반지름(px) */
+    fun radius(c: Control, short: Float): Float = when (c.type) {
+        CType.STICK, CType.AIM -> c.size * short
+        else -> maxOf(c.size * short * 0.5f, ctx.dp(22).toFloat())
+    }
+
+    fun draw(cv: Canvas, lay: Layout, scene: Int, w: Float, h: Float, ox: Float, oy: Float,
+             alpha: Float, selected: Control?) {
+        val short = minOf(w, h)
+        val a = (alpha * 255).toInt().coerceIn(0, 255)
+        for (c in lay.controls) {
+            if (c.scene != -1 && c.scene != scene) continue
+            val x = c.x * w - ox; val y = c.y * h - oy
+            val col = color(c)
+            val r = radius(c, short)
+            fill.color = col; fill.alpha = (a * 0.45f).toInt()
+            stroke.color = if (c === selected) Color.YELLOW else col; stroke.alpha = a
+            dash.color = col; dash.alpha = a
+            when (c.type) {
+                CType.STICK -> {
+                    cv.drawCircle(x, y, r, fill); cv.drawCircle(x, y, r, stroke)
+                    cv.drawCircle(x, y, ctx.dp(10).toFloat(), stroke)
+                }
+                CType.AIM -> {
+                    cv.drawCircle(x, y, r, dash)
+                    cv.drawCircle(x, y, ctx.dp(16).toFloat(), fill); cv.drawCircle(x, y, ctx.dp(16).toFloat(), stroke)
+                }
+                CType.MACRO -> {
+                    cv.drawCircle(x, y, r, fill); cv.drawCircle(x, y, r, stroke)
+                    c.steps.forEachIndexed { i, s ->
+                        val sx = s.x * w - ox; val sy = s.y * h - oy
+                        cv.drawCircle(sx, sy, ctx.dp(12).toFloat(), dash)
+                        txt.alpha = a
+                        cv.drawText("${i + 1}", sx, sy + ctx.dp(5), txt)
+                    }
+                }
+                else -> { cv.drawCircle(x, y, r, fill); cv.drawCircle(x, y, r, stroke) }
+            }
+            txt.alpha = a
+            val ty = if (c.type == CType.STICK || c.type == CType.AIM) y + ctx.dp(34) else y + ctx.dp(5)
+            cv.drawText(label(c), x, ty, txt)
+        }
+    }
+}
