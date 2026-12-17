@@ -1,0 +1,123 @@
+package com.personal.padmapper.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import com.personal.padmapper.update.DownloadState
+import com.personal.padmapper.update.ReleaseInfo
+import com.personal.padmapper.update.UpdateCheckResult
+import com.personal.padmapper.update.UpdateInstaller
+import com.personal.padmapper.update.UpdateManager
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** 설정 화면의 "업데이트 확인" 관련 다이얼로그/문구를 모아 둔 곳 (MainActivity 에서 호출) */
+object UpdateUi {
+
+    fun lastCheckedLabel(store: Store): String {
+        val t = store.lastUpdateCheckAt
+        if (t <= 0L) return "확인한 적 없음"
+        return SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()).format(Date(t))
+    }
+
+    /** 설정 화면의 "지금 업데이트 확인" 버튼 */
+    fun checkManually(act: Activity, store: Store, onDone: () -> Unit) {
+        act.toast("업데이트 확인 중...")
+        UpdateManager.checkForUpdate(act.applicationContext, store, manual = true) { result ->
+            onDone()
+            when (result) {
+                is UpdateCheckResult.UpToDate -> act.toast("최신 버전이에요 (${result.currentVersion})")
+                is UpdateCheckResult.Available -> showAvailableDialog(act, result.release)
+                is UpdateCheckResult.Error -> Ui.show(
+                    AlertDialog.Builder(act).setTitle("업데이트 확인 실패")
+                        .setMessage(result.message)
+                        .setPositiveButton("확인", null),
+                    false
+                )
+            }
+        }
+    }
+
+    /** 앱 시작 시 자동 확인 (설정이 켜져 있을 때만, 세션당 한 번만 실행됨 — UpdateManager 가 보장) */
+    fun autoCheckIfNeeded(act: Activity, store: Store, onDone: () -> Unit = {}) {
+        UpdateManager.checkForUpdateOnceAutomatically(act.applicationContext, store) { result ->
+            onDone()
+            if (result is UpdateCheckResult.Available) showAvailableDialog(act, result.release)
+            // UpToDate/Error 는 자동 확인에서는 조용히 넘어간다 (사용자가 요청한 게 아니므로)
+        }
+    }
+
+    private fun showAvailableDialog(act: Activity, release: ReleaseInfo) {
+        val apk = release.apkAsset()
+        val sizeText = apk?.let { "%.1fMB".format(it.size / 1024f / 1024f) } ?: "알 수 없음"
+        val notes = release.body.trim().take(500).ifBlank { "(릴리스 설명 없음)" }
+        Ui.show(
+            AlertDialog.Builder(act)
+                .setTitle("새 버전 ${release.versionName} 있어요")
+                .setMessage("다운로드 크기: $sizeText\n\n$notes")
+                .setPositiveButton("업데이트") { _, _ -> startDownload(act, release) }
+                .setNegativeButton("나중에", null),
+            false
+        )
+    }
+
+    private fun startDownload(act: Activity, release: ReleaseInfo) {
+        val tc = Ui.themed(act)
+        val box = Ui.vbox(tc)
+        val status = Ui.text(tc, "다운로드 준비 중...")
+        val bar = android.widget.ProgressBar(tc, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; isIndeterminate = false; progress = 0
+        }
+        box.addView(status); box.addView(bar)
+        var dialog: AlertDialog? = null
+        dialog = Ui.show(
+            AlertDialog.Builder(tc).setTitle("업데이트 다운로드").setView(box).setCancelable(false),
+            false
+        )
+
+        UpdateManager.downloadAndVerify(act.applicationContext, release) { state ->
+            when (state) {
+                is DownloadState.Progress -> {
+                    bar.progress = state.percent
+                    val mb = { b: Long -> "%.1f".format(b / 1024f / 1024f) }
+                    status.text = "다운로드 중... ${state.percent}% (${mb(state.bytesRead)}MB / ${mb(state.totalBytes)}MB)"
+                }
+                is DownloadState.VerifyingChecksum -> status.text = "체크섬 확인 중..."
+                is DownloadState.Completed -> {
+                    dialog?.dismiss()
+                    promptInstall(act, File(state.filePath))
+                }
+                is DownloadState.Failed -> {
+                    dialog?.dismiss()
+                    Ui.show(
+                        AlertDialog.Builder(act).setTitle("다운로드 실패").setMessage(state.message)
+                            .setPositiveButton("확인", null),
+                        false
+                    )
+                }
+                DownloadState.Idle -> {}
+            }
+        }
+    }
+
+    private fun promptInstall(act: Activity, apkFile: File) {
+        if (!UpdateInstaller.canInstallUnknownApps(act)) {
+            Ui.show(
+                AlertDialog.Builder(act).setTitle("설치 권한 필요")
+                    .setMessage("'출처를 알 수 없는 앱 설치' 권한이 필요해요. 설정에서 패드매퍼를 허용해 주세요.")
+                    .setPositiveButton("설정 열기") { _, _ -> UpdateInstaller.openUnknownAppsSettings(act) }
+                    .setNegativeButton("취소", null),
+                false
+            )
+            return
+        }
+        Ui.show(
+            AlertDialog.Builder(act).setTitle("다운로드 완료")
+                .setMessage("새 버전을 설치할까요? 기존 프로필, K2er로 가져온 키매핑, 배치 설정은 그대로 유지돼요.")
+                .setPositiveButton("설치") { _, _ -> UpdateInstaller.install(act, apkFile) }
+                .setNegativeButton("나중에", null),
+            false
+        )
+    }
+}

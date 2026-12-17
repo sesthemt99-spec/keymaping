@@ -1,0 +1,151 @@
+name: Release
+
+# "[release]" 가 제목에 들어간 PR이 main 에 머지되면:
+#   1) CHANGELOG.md / 기존 태그를 기준으로 다음 버전을 정하고
+#   2) 서명된 릴리스 APK를 빌드하고 (GitHub Secrets 키스토어, 없으면 디버그 서명으로 안전하게 대체)
+#   3) 태그 + GitHub Release 를 만들고 APK와 체크섬을 올린다.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 버전 태그 · 서명 빌드 · GitHub Release
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.title, '[release]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃 (태그 전체 이력 포함)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: JDK 17 설정
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # (CI 워크플로와 동일한 이유로) android-actions/setup-android 대신
+      # 러너에 이미 설치된 SDK의 sdkmanager로 라이선스만 비대화형으로 동의한다.
+      - name: Android SDK 라이선스 동의 및 패키지 확인
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort | tail -n1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Gradle 캐시
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: gradlew 실행 권한 부여
+        run: chmod +x ./gradlew
+
+      - name: 다음 버전 계산
+        id: ver
+        run: |
+          set -euo pipefail
+          git fetch --tags
+          LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n1 || true)"
+          [ -z "$LATEST_TAG" ] && LATEST_TAG="v0.0.0"
+          LATEST_VER="${LATEST_TAG#v}"
+
+          # CHANGELOG.md 맨 위 항목이 "## 1.7.0" / "## [1.7.0]" 형식이고 아직 태그되지 않았으면 그 버전을 쓴다.
+          CHANGELOG_VER="$(grep -m1 -oE '^## \[?v?[0-9]+\.[0-9]+\.[0-9]+\]?' CHANGELOG.md | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
+
+          if [ -n "$CHANGELOG_VER" ] && [ "$CHANGELOG_VER" != "$LATEST_VER" ] && ! git tag --list "v$CHANGELOG_VER" | grep -q .; then
+            NEXT_VERSION="$CHANGELOG_VER"
+          else
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$LATEST_VER"
+            NEXT_VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          fi
+
+          echo "버전: $LATEST_TAG → v$NEXT_VERSION"
+          echo "version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NEXT_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: build.gradle.kts 버전 반영
+        run: |
+          set -euo pipefail
+          CURRENT_CODE="$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | grep -oE '[0-9]+')"
+          NEXT_CODE=$((CURRENT_CODE + 1))
+          sed -i "s/versionCode = [0-9]\+/versionCode = ${NEXT_CODE}/" app/build.gradle.kts
+          sed -i "s/versionName = \"[^\"]*\"/versionName = \"${{ steps.ver.outputs.version }}\"/" app/build.gradle.kts
+          grep -E 'versionCode|versionName' app/build.gradle.kts
+
+      - name: 단위 테스트 (릴리스 전 최종 확인)
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: 릴리스 키스토어 복원 (Repository secrets)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "path=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "⚠️ SIGNING_KEY_STORE_BASE64 시크릿이 없어 디버그 키로 대체 서명합니다."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 디버그 키스토어 준비 (시크릿 없을 때의 안전한 대체 서명용)
+        if: steps.keystore.outputs.found != 'true'
+        # AGP의 자동 생성(assembleDebug 선행 실행)에 맡겼더니 호스티드 러너에서는 실제로
+        # 파일이 만들어지지 않는 경우가 있어서, 표준 디버그 키 자격 증명으로 직접 만들어 둔다.
+        run: |
+          set -euo pipefail
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$(dirname "$KS")"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -la "$KS"
+
+      - name: 릴리스 APK 빌드 (서명)
+        env:
+          SIGNING_KEY_STORE_PATH: ${{ steps.keystore.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: 체크섬 생성
+        id: artifact
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
+          OUT="padmapper-${{ steps.ver.outputs.tag }}.apk"
+          cp "$APK" "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "checksum=$OUT.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: 태그 생성 및 푸시
+        run: |
+          set -euo pipefail
+          git tag "${{ steps.ver.outputs.tag }}"
+          git push origin "${{ steps.ver.outputs.tag }}"
+
+      - name: GitHub Release 생성
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: PadMapper ${{ steps.ver.outputs.tag }}
+          body: |
+            PR #${{ github.event.pull_request.number }} (${{ github.event.pull_request.title }}) 머지로 자동 생성된 릴리스입니다.
+            자세한 변경 사항은 [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)를 참고하세요.
+          files: |
+            ${{ steps.artifact.outputs.apk }}
+            ${{ steps.artifact.outputs.checksum }}

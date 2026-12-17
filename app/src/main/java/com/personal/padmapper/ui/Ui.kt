@@ -135,7 +135,14 @@ class ControlPainter(private val ctx: Context) {
         CType.TAP -> listOf(c.key, c.key2).filter { it != 0 }.joinToString("/") { Keys.short(it) }.ifEmpty { "?" }
         CType.STICK -> when (c.source) { Src.LEFT -> "L스틱"; Src.RIGHT -> "R스틱"; else -> "WASD" }
         CType.AIM -> if (c.source == Src.MOUSE) "시점·마우스" else "시점·R스틱"
-        CType.MACRO -> "매크로 " + Keys.short(c.key)
+        CType.MACRO -> {
+            val suffix = when (c.macroMode) {
+                com.personal.padmapper.model.MacroModeKind.REPEAT -> "·연타"
+                com.personal.padmapper.model.MacroModeKind.TOGGLE -> "·토글"
+                else -> ""
+            }
+            "매크로$suffix " + Keys.short(c.key)
+        }
         else -> "▶${c.target + 1} " + Keys.short(c.key)
     }
 

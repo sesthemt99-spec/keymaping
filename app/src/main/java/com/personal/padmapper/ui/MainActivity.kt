@@ -36,6 +36,7 @@ class MainActivity : Activity(), Bridge.L {
         Bridge.add(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
+        UpdateUi.autoCheckIfNeeded(this, store) { render() }
     }
 
     override fun onDestroy() {
@@ -152,7 +153,16 @@ class MainActivity : Activity(), Bridge.L {
         row("키 추가" to { Ui.learnKey(this, false) { k -> store.aimToggleKeys = (store.aimToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
             "초기화" to { store.aimToggleKeys = intArrayOf(41); reloadService(); render() })
 
-        // 5. 도움말
+        // 5. 업데이트
+        section("업데이트")
+        line("현재 버전: ${com.personal.padmapper.BuildConfig.VERSION_NAME} · 마지막 확인: ${UpdateUi.lastCheckedLabel(store)}")
+        row("지금 업데이트 확인" to { UpdateUi.checkManually(this, store) { render() } })
+        line("앱 시작 시 자동으로 업데이트 확인: " + if (store.autoUpdateCheck) "켜짐" else "꺼짐", 14f)
+        row((if (store.autoUpdateCheck) "자동 확인 끄기" else "자동 확인 켜기") to {
+            store.autoUpdateCheck = !store.autoUpdateCheck; render()
+        })
+
+        // 6. 도움말
         section("사용 방법")
         line(
             "① Shizuku 앱을 설치하고 '무선 디버깅'으로 시작하세요 (재부팅 후마다 한 번).\n" +

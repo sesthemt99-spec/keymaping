@@ -20,6 +20,13 @@ object Src {
     const val MOUSE = "MOUSE"
 }
 
+/** 매크로 실행 방식 (engine.MacroMode 와 1:1 대응되는 저장용 문자열) */
+object MacroModeKind {
+    const val SEQUENCE = "sequence"  // 누르면 한 번 훑고 끝
+    const val REPEAT = "repeat"      // 누르고 있는 동안 반복(연타)
+    const val TOGGLE = "toggle"      // 다시 누르면 멈춤
+}
+
 data class MacroStep(var x: Float, var y: Float, var hold: Int = 50, var delay: Int = 80) {
     fun toJson() = JSONObject().put("x", x.toDouble()).put("y", y.toDouble()).put("hold", hold).put("delay", delay)
     companion object {
@@ -47,6 +54,7 @@ data class Control(
     var scene: Int = 0,               // -1 = 모든 장면
     var target: Int = 0,              // SCENE 전환 대상
     var steps: MutableList<MacroStep> = mutableListOf(),
+    var macroMode: String = MacroModeKind.SEQUENCE,
     var label: String = ""
 ) {
     fun toJson(): JSONObject {
@@ -55,7 +63,7 @@ data class Control(
             .put("key", key).put("key2", key2).put("source", source)
             .put("keys", JSONArray(keys.toList()))
             .put("size", size.toDouble()).put("sens", sens.toDouble())
-            .put("scene", scene).put("target", target).put("label", label)
+            .put("scene", scene).put("target", target).put("macroMode", macroMode).put("label", label)
         val a = JSONArray(); steps.forEach { a.put(it.toJson()) }
         o.put("steps", a)
         return o
@@ -76,6 +84,7 @@ data class Control(
                 key = o.optInt("key", 0), key2 = o.optInt("key2", 0), source = o.optString("source", Src.LEFT), keys = keys,
                 size = o.optDouble("size", 0.06).toFloat(), sens = o.optDouble("sens", 1.0).toFloat(),
                 scene = o.optInt("scene", 0), target = o.optInt("target", 0), steps = steps,
+                macroMode = o.optString("macroMode", MacroModeKind.SEQUENCE),
                 label = o.optString("label", "")
             )
         }

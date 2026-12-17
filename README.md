@@ -5,18 +5,20 @@
 ## 주요 기능
 
 - 버튼 → 터치, 스틱/WASD → 이동 조이스틱, 오른쪽 스틱/마우스 → 시점 조작
-- 매크로(여러 지점 연속 터치), 장면 전환 키
+- 매크로(여러 지점 연속 터치) — **시퀀스**(한 번 훑기) / **연타**(누르고 있는 동안 반복) / **토글**(다시 누르면 멈춤) 중 선택, 장면 전환 키
 - FPS, MOBA, RPG, 레이싱, 격투 기본 프리셋
 - 게임별 프로필 자동 전환 (게임을 켜면 그 게임 배치로 자동 변경)
 - 레노버 데스크탑 모드 on/off, 허브로 연결한 외부 모니터(HDMI) 자동 대응
 - USB-C 허브로 연결한 유선 패드·키보드·마우스·터치패드 인식
 - [K2er](https://k2er.com) 개인 키매핑 가져오기
+- **앱 내 자동 업데이트**: GitHub Releases에서 새 버전을 확인하고, 받아서 바로 설치할 수 있어요
 
 ## 요구 사항
 
 - Android 10 이상 (Android 16 포함)
 - [Shizuku](https://shizuku.rikka.app/) 설치 및 실행 (무선 디버깅 방식)
 - "다른 앱 위에 표시" 권한
+- (자동 업데이트를 쓰려면) 인터넷 연결, 그리고 설치 시점에 "출처를 알 수 없는 앱 설치" 허용
 
 ## 설치 및 처음 설정
 
@@ -33,7 +35,7 @@
 - **＋버튼**: 탭 한 번으로 누를 버튼
 - **＋이동**: 스틱 또는 WASD로 조작하는 이동 조이스틱
 - **＋시점**: 오른쪽 스틱 또는 마우스로 조작하는 시점(카메라)
-- **＋매크로**: 여러 지점을 순서대로 눌러야 하는 동작(스킬 콤보 등)
+- **＋매크로**: 여러 지점을 순서대로 눌러야 하는 동작(스킬 콤보 등). 실행 방식은 **시퀀스**(누르면 한 번 훑고 끝) / **연타**(누르고 있는 동안 반복, 연사용) / **토글**(한 번 누르면 시작, 다시 누르면 멈춤) 중에서 고를 수 있어요.
 - **＋장면키**: 다른 배치(장면)로 전환하는 버튼
 - 컨트롤을 탭하면 키 지정, 크기, 감도 등을 설정할 수 있어요.
 
@@ -58,20 +60,69 @@
 - K2er 앱에서 게임별로 프리셋을 적용해 두면, 패드매퍼의 **⇩ K2er에서 가져오기**로 버튼 위치·키·스틱·시점·매크로를 그대로 옮길 수 있어요.
 - K2er가 태블릿에 저장한 내 설정만 가져와요. K2er 서버의 유료 프리셋 라이브러리는 가져오지 않아요.
 
+### 자동 업데이트
+
+메인 화면 **업데이트** 항목에서:
+- **지금 업데이트 확인**: [`sesthemt99-spec/keymaping`](https://github.com/sesthemt99-spec/keymaping)의 공개 GitHub Releases에서 `releases/latest`를 인증 토큰 없이 조회해, 현재 버전(`BuildConfig.VERSION_NAME`/`VERSION_CODE`)과 비교해요.
+- **앱 시작 시 자동으로 업데이트 확인** 토글로 켜고 끌 수 있고(기본값: 켜짐), 마지막으로 확인한 시각도 보여줘요. 자동 확인은 앱이 켜져 있는 동안 한 번만 실행되고(중복 호출 방지), 수동 확인과 동시에 겹치지도 않아요.
+- 새 버전이 있으면 버전 번호·릴리스 노트 요약·APK 크기를 보여주는 다이얼로그가 뜨고, **업데이트**를 누르면 0~100% 진행률과 함께 APK를 받아요. 이미 같은 이름·크기로 받아둔 파일이 있으면 다시 받지 않고(중복 다운로드 방지), 실패한 다운로드의 임시 파일은 자동으로 정리돼요.
+- 릴리스에 체크섬 자산(`<APK 이름>.sha256`)이나 릴리스 설명에 SHA-256 해시가 있으면, 다운로드가 끝난 뒤 그 값과 실제 파일 해시를 비교해요. 체크섬이 안 맞으면 파일을 지우고 실패로 안내해요(체크섬 정보가 아예 없는 릴리스는 검증 없이 넘어가요).
+- 네트워크 오류나 GitHub API Rate Limit(403/429)이 나면 앱이 죽지 않고 원인을 알려주는 메시지만 보여줘요.
+- 설치할 때 "출처를 알 수 없는 앱 설치" 권한이 없으면 설정 화면으로 바로 보내줘요. 업데이트는 **같은 서명 키로 만든 APK끼리만** 자리에서 바로 설치돼요(아래 "알아둘 점" 참고). 기존 프로필(JSON), K2er로 가져온 키매핑, 배치 설정은 앱 업데이트와 무관하게(안드로이드가 앱 데이터를 보존하므로) 그대로 유지돼요.
+
 ## 알아둘 점
 
 - 매핑이 켜져 있는 동안 이 앱이 게임패드(그리고 필요시 키보드/마우스)를 독점해요. 게임은 터치 입력만 받아요.
 - 화면을 직접 터치하면서 매핑을 같이 쓰면 일부 기기에서 터치가 끊길 수 있어요.
 - 온라인 게임 중 일부는 입력 변환 앱을 제재할 수 있으니 주의하세요.
+- **자동 업데이트는 서명 키가 같을 때만 "자리에서 바로 설치"가 돼요.** 릴리스 Secrets(`SIGNING_KEY_STORE_BASE64` 등)를 등록해 항상 같은 키로 서명하면 문제없이 업데이트돼요. Secrets 없이 디버그 키로 대체 서명된 빌드를 썼다가 나중에 실제 키로 바꾸면(또는 그 반대), 안드로이드가 "서명이 다른 앱"으로 보고 설치를 거부해요 — 이 경우 기존 앱을 지우고 새로 설치해야 하고, 프로필 등 앱 데이터는 삭제돼요(기기 백업을 해뒀다면 복원 가능).
 
-## 빌드 방법
+## 모듈 구조
+
+```
+app/src/main/java/com/personal/padmapper/
+├─ engine/   입력 캡처·파싱, 데드존·감도·매크로 엔진, 터치 주입 (안드로이드 비의존 순수 로직은 별도 파일)
+│  ├─ InputDevices.kt / DeviceReader.kt   장치 열거·탐지, /dev/input 직접 읽기
+│  ├─ DeviceParser.kt                     getevent -p 파싱 + 장치 분류 (순수 코틀린)
+│  ├─ AnalogMath.kt                       데드존 / 조준 감도 곡선 / WASD 합산 벡터 (순수 코틀린)
+│  ├─ MacroScheduler.kt                   매크로 시퀀스/연타/토글 상태 머신 (순수 코틀린, 시간 주입형)
+│  ├─ MapperEngine.kt                     위 모듈들을 엮어 이벤트 루프를 돌리는 오케스트레이션
+│  ├─ TouchInjector.kt                    숨은 API로 합성 터치 주입
+│  └─ MapperUserService.kt                Shizuku UserService 진입점 (AIDL 구현체)
+├─ model/    프로필·배치·컨트롤 데이터 모델과 JSON 직렬화, K2er 가져오기, 프리셋
+├─ update/   자동 업데이트: GitHub Releases 조회, 버전 비교, APK 다운로드·체크섬 검증, 설치 흐름
+└─ ui/       메인 화면, 배치 편집기, 플로팅 서비스/오버레이, 화면 정보·설정 저장, 업데이트 다이얼로그
+```
+
+`engine`/`update` 패키지 안에서도 **"순수 로직"**(DeviceParser/AnalogMath/MacroScheduler, `update`의 `ReleaseInfo`/`VersionCompare`/`ChecksumVerifier`/`UpdateState`/`ApkDownloader`/`GithubReleaseApi` — 안드로이드 API 없이 JVM 단위 테스트 가능)과 **"안드로이드 연동"**(DeviceReader/TouchInjector/MapperEngine, `update`의 `UpdateManager`/`UpdateInstaller`, `ui`의 `UpdateUi` — 실 기기에서만 검증 가능)을 분리해 뒀어요.
+
+## 개발 환경 / 테스트 / Lint
 
 ```
 export ANDROID_HOME=/path/to/android-sdk
-./gradlew assembleRelease
+
+./gradlew lintRelease           # 정적 분석 (경고만 있으면 통과, 오류는 빌드 실패)
+./gradlew testReleaseUnitTest    # 단위 테스트 (장치 분류, 데드존/감도 곡선, 매크로 상태 머신, 프로필 JSON 왕복, K2er 변환, 자동 업데이트)
+./gradlew assembleRelease        # 릴리스 APK 빌드
 ```
 
-`app/keystore/padmapper.jks`가 없으면 서명이 실패해요. 개인 키스토어를 만들어 `app/build.gradle.kts`의 `signingConfigs`에 맞게 넣어주세요.
+단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`, 그리고 자동 업데이트의 `VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`). 일부는 실제 태블릿/K2er에서 받은 데이터나 실제 GitHub Releases API 응답 형식을 `app/src/test/resources/`나 테스트 코드 안에 샘플로 넣어두고 그걸로 검증해요.
+
+프로젝트 루트의 `keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`, 없으면 `keytool`로 직접 만들어도 돼요)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
+
+## GitHub Actions 자동화
+
+- **CI** (`.github/workflows/ci.yml`): `main`으로의 PR·푸시마다 `lintRelease` → `testReleaseUnitTest` → `assembleRelease`(APK 빌드 검증)를 자동 실행해요. 서명 시크릿이 없어도 디버그 키로 대체 서명되어 항상 빌드가 끝까지 통과해요.
+- **릴리스** (`.github/workflows/release.yml`): PR **제목에 `[release]`가 포함된 채로 `main`에 머지**되면 자동으로
+  1. `CHANGELOG.md`의 최상단 버전(또는 최근 태그 기준 패치 버전 자동 증가)으로 다음 버전을 정하고
+  2. `app/build.gradle.kts`의 `versionCode`/`versionName`을 반영해 서명된 릴리스 APK를 빌드하고 (GitHub Secrets의 키스토어가 있으면 그걸로, 없으면 디버그 서명으로 안전하게 대체)
+  3. `vX.Y.Z` 태그와 GitHub Release를 만들어 APK + SHA-256 체크섬을 첨부해요.
+
+  실제 서명 키로 릴리스하려면 저장소 **Settings → Secrets and variables → Actions**에 다음을 등록하세요 (없으면 디버그 서명으로 대체되어 배포만 안 될 뿐 워크플로 자체는 실패하지 않아요). **자동 업데이트 기능이 서명 키 일관성에 의존하므로, 한 번 등록한 뒤로는 키를 바꾸지 마세요**(바꾸면 기존 사용자들이 자동 업데이트로 설치하지 못해요):
+  - `SIGNING_KEY_STORE_BASE64` — 키스토어 파일(.jks)을 `base64`로 인코딩한 값
+  - `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`
+
+  **릴리스 절차**: 기능 PR을 평소대로 올리고 머지한 뒤, `CHANGELOG.md`에 다음 버전 항목을 추가하는 PR을 만들면서 **PR 제목에 `[release]`를 포함**시키세요(예: `[release] 1.7.0`). 그 PR이 `main`에 머지되는 순간 위 과정이 자동으로 진행돼요.
 
 ## 패치 노트
 
