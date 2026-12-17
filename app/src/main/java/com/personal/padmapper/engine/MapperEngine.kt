@@ -244,9 +244,23 @@ class MapperEngine(
     private fun setEnabledInternal(on: Boolean) {
         if (enabled == on) return
         enabled = on
-        if (!on) releaseAll()
+        releaseAll()
+        if (on) {
+            // 매핑을 켤 때마다 항상 "마우스 조준" 모드로 되돌린다. 그러지 않으면: 이전 세션에서
+            // "마우스 조준 ↔ 커서 전환" 단축키로 커서 모드(mouseAim=false)로 바꿔 둔 채 매핑을
+            // 껐다가(엔진/Shizuku UserService 프로세스는 그대로 살아있는 채로) 다시 켰을 때, 이
+            // 값이 리셋되지 않고 그대로 남아 마우스 장치를 독점(grab)하지 않게 되어 — 마우스 시점
+            // 이 시작하자마자 바로 동작하지 않고, 조준↔커서 전환 키를 한 번 더 누르거나(값이
+            // true 로 다시 뒤집히면서 고쳐짐) 앱을 완전히 재시작해야만(새 엔진 인스턴스가 생성되며
+            // mouseAim 이 기본값 true 로 초기화됨) 정상화되는 문제가 있었다.
+            mouseAim = true
+            // 시작 시점에 장치 스캔이 누락되는 경우(허브 장치 인식 타이밍 등)가 없도록 항상 새로
+            // 스캔해서 마우스를 포함한 모든 장치를 즉시 확실히 잡는다.
+            syncReaders(true)
+        } else {
+            syncReaders(false)
+        }
         scene = 0
-        syncReaders(false)
         onEnabled(on)
     }
 
@@ -255,14 +269,12 @@ class MapperEngine(
         if (rescan || devices.isEmpty()) devices = InputDevices.scan(cfg.forcePads)
         val want = HashMap<String, Pair<DevInfo, Boolean>>() // path → (장치, 독점여부)
         for (d in devices) {
-            var open = false; var grab = false
-            if (d.isPad) { open = true; if (enabled || learning) grab = true }
-            if (d.isKbd) { open = true; if ((enabled && cfg.usesKeyboard) || learning) grab = true }
-            if (d.isMouse) {
-                if (enabled && cfg.usesMouse && mouseAim) { open = true; grab = true }
-                else if (learning) open = true
-            }
-            if (open) want[d.path] = d to grab
+            val decision = DeviceGrabPolicy.decide(
+                isPad = d.isPad, isKbd = d.isKbd, isMouse = d.isMouse,
+                enabled = enabled, learning = learning,
+                usesKeyboard = cfg.usesKeyboard, usesMouse = cfg.usesMouse, mouseAim = mouseAim
+            )
+            if (decision.open) want[d.path] = d to decision.grab
         }
         // 필요 없거나 독점 상태가 바뀐 장치는 닫는다
         val it = readers.entries.iterator()
