@@ -73,6 +73,16 @@ class GamePresetsTest {
         assertTrue("시점/마우스 AIM 컨트롤 없음", lay.controls.any { it.type == CType.AIM })
     }
 
+    @Test fun petitPlanetNotesMentionTargetDeviceAndBackupGuidance() {
+        val preset = GamePresets.byKey("petit_planet")
+        assertNotNull(preset)
+        val n = preset!!.notes
+        assertTrue("대상 기기(Y700) 안내가 없음", n.contains("Y700"))
+        assertTrue("해상도(3040×1904) 안내가 없음", n.contains("3040"))
+        assertTrue("배치 편집기 미세 조정 안내가 없음", n.contains("배치 편집기"))
+        assertTrue("백업 안내가 없음", n.contains("백업"))
+    }
+
     @Test fun buildReturnsFreshControlsEachTime_originalIsProtected() {
         val preset = GamePresets.all.first()
         val a = preset.build()
