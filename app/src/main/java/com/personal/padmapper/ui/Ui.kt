@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -20,6 +21,7 @@ import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.LayoutBounds
 import com.personal.padmapper.model.Src
 
 fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
@@ -160,6 +162,17 @@ class ControlPainter(private val ctx: Context) {
     fun radius(c: Control, short: Float): Float = when (c.type) {
         CType.STICK, CType.AIM -> c.size * short
         else -> maxOf(c.size * short * 0.5f, ctx.dp(22).toFloat())
+    }
+
+    /**
+     * 플레이 중 배치 표시(HUD) 오버레이 창의 크기를 화면 전체 대신 실제 필요한 영역만으로
+     * 줄이기 위한 바운딩 박스(화면 절대 좌표, px). 컨트롤이 없으면 null.
+     */
+    fun bounds(lay: Layout, scene: Int, w: Float, h: Float): RectF? {
+        val short = minOf(w, h)
+        val pad = ctx.dp(34).toFloat() // 라벨 텍스트/매크로 지점 번호가 잘리지 않을 여백
+        val r = LayoutBounds.compute(lay.controls, scene, w, h, pad) { radius(it, short) } ?: return null
+        return RectF(r.left, r.top, r.right, r.bottom)
     }
 
     fun draw(cv: Canvas, lay: Layout, scene: Int, w: Float, h: Float, ox: Float, oy: Float,

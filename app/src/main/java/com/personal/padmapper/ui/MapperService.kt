@@ -179,7 +179,8 @@ class MapperService : Service(), Bridge.L {
         currentProfileId = pr.id; currentSig = scr.sig
         Bridge.setConfig(ConfigBuilder.build(store, pr, scr))
         if (changedProfile) toast("프로필: ${pr.name}")
-        hud?.invalidate()
+        // 프로필이 바뀌면 배치(컨트롤 위치)도 달라지므로, HUD 창 크기(바운딩 박스)도 다시 계산해야 한다
+        if (changedProfile && hud != null) { removeHud(); showHud() } else hud?.invalidate()
         updateNotification()
     }
 
@@ -289,17 +290,26 @@ class MapperService : Service(), Bridge.L {
         }
     }
 
+    /**
+     * 플레이 중 배치 표시(HUD) 오버레이. 예전에는 화면 전체(MATCH_PARENT)를 덮는 투명 창을 썼는데,
+     * 안티치트가 있는 온라인 게임 중 일부는 화면 전체를 덮는 오버레이 창이 떠 있으면 PC 화면공유·
+     * 미러링이 "일시 중지"되거나 검게 나오는 경우가 있어서(원스휴먼 등), 실제 컨트롤이 있는 영역만큼만
+     * 창을 띄우도록 바꿨다. (이 앱은 FLAG_SECURE 를 어디에도 쓰지 않는다 — 그건 이미 확인했다)
+     */
     private fun showHud() {
         if (hud != null || !Settings.canDrawOverlays(this)) return
         val op = currentProfile().hudOpacity
         if (op <= 0.01f) return
+        val scr = Screen.info(this, targetDisplay())
+        val lay = ConfigBuilder.layoutFor(store, currentProfile(), scr)
         val v = HudView(overlayContext(targetDisplay()))
+        val b = ControlPainter(v.context).bounds(lay, 0, scr.w.toFloat(), scr.h.toFloat()) ?: return
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType,
+            b.width().toInt().coerceAtLeast(1), b.height().toInt().coerceAtLeast(1), overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        )
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = b.left.toInt(); y = b.top.toInt() }
         // Android 12+ : 불투명도 0.8 초과 오버레이는 터치를 막으므로 제한
         lp.alpha = op.coerceAtMost(0.8f)
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -308,7 +318,7 @@ class MapperService : Service(), Bridge.L {
         hudWm = w
         w.addView(v, lp)
         // 떠있는 버튼을 위로
-        bubble?.let { b -> bubbleLp?.let { try { bubbleWm?.removeView(b); w.addView(b, it); bubbleWm = w } catch (_: Throwable) { } } }
+        bubble?.let { bb -> bubbleLp?.let { try { bubbleWm?.removeView(bb); w.addView(bb, it); bubbleWm = w } catch (_: Throwable) { } } }
     }
 
     private fun removeHud() {
