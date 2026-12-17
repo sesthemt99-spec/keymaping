@@ -39,6 +39,7 @@ class MapperService : Service(), Bridge.L {
         const val ACTION_EDIT = "edit"
         const val ACTION_STOP = "stop"
         const val ACTION_RELOAD = "reload"
+        const val ACTION_HIDE_OVERLAY = "hide_overlay"
         const val EXTRA_PROFILE = "profile"
         private const val CH = "mapper"
         var running = false; private set
@@ -60,6 +61,10 @@ class MapperService : Service(), Bridge.L {
     private var fgDisplay = 0
     private var overlayDisplay = -1
     private var ovCtx: Context? = null
+    /** true 면 화면공유/미러링 호환을 위해 오버레이(떠있는 버튼/배치 표시)를 사용자가 일부러 숨긴 상태.
+     *  이 동안은 화면 모드 전환 등으로 오버레이가 저절로 다시 뜨지 않는다 — [toggleOverlayVisibility] 로만 되돌아온다 */
+    private var overlayHidden = false
+    private var hudVisibleBeforeHide = false
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) { main.postDelayed({ checkScreen() }, 500) }
@@ -92,6 +97,7 @@ class MapperService : Service(), Bridge.L {
             ACTION_EDIT -> openEditor(intent.getStringExtra(EXTRA_PROFILE))
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
             ACTION_RELOAD -> { pushConfig(true); refreshBubble() }
+            ACTION_HIDE_OVERLAY -> toggleOverlayVisibility()
         }
         return START_STICKY
     }
@@ -117,6 +123,9 @@ class MapperService : Service(), Bridge.L {
         refreshBubble(); updateNotification()
         if (on) showHud() else removeHud()
     }
+
+    /** 오버레이 숨기기/보이기 전용 단축키(기본 F11)가 눌렸을 때 — Shizuku 엔진에서 날아온다 */
+    override fun onOverlayToggleRequested() = toggleOverlayVisibility()
 
     override fun onForeground(pkg: String) {
         val parts = pkg.split("|")
@@ -221,9 +230,32 @@ class MapperService : Service(), Bridge.L {
 
     // ───────────────────────── 떠있는 버튼 ─────────────────────────
 
+    /**
+     * 매핑 ON/OFF 와는 별개로, 오버레이 창(떠있는 버튼 + 배치 표시) 자체를 통째로 숨기거나 되돌린다.
+     * PC 화면공유·미러링 중에 안티치트가 "오버레이 창이 떠 있다는 사실 자체"에 반응해 화면을 검게
+     * 바꾸는 게임(원스휴먼 등)에서, 매핑은 계속 켜둔 채로 오버레이만 잠깐 치우고 싶을 때 쓴다.
+     * 단축키(설정 → 기본 F11)나 알림의 "오버레이 숨기기/보이기" 버튼으로 호출된다.
+     * 숨긴 동안에는 화면 모드 전환 등으로 저절로 다시 뜨지 않는다([showBubble]/[showHud]의 가드 참고).
+     */
+    private fun toggleOverlayVisibility() {
+        overlayHidden = !overlayHidden
+        if (overlayHidden) {
+            hudVisibleBeforeHide = hud != null
+            removeHud()
+            bubble?.let { try { bubbleWm?.removeView(it) } catch (_: Throwable) { } }
+            bubble = null
+            toastLong("오버레이를 숨겼어요 — 알림의 '오버레이 보이기' 또는 단축키로 되돌릴 수 있어요")
+        } else {
+            showBubble()
+            if (hudVisibleBeforeHide) showHud()
+            toast("오버레이를 다시 보여요")
+        }
+        updateNotification()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun showBubble() {
-        if (!Settings.canDrawOverlays(this) || bubble != null) return
+        if (overlayHidden || !Settings.canDrawOverlays(this) || bubble != null) return
         val size = dp(48)
         val v = TextView(overlayContext(targetDisplay())).apply {
             gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE)
@@ -297,7 +329,7 @@ class MapperService : Service(), Bridge.L {
      * 창을 띄우도록 바꿨다. (이 앱은 FLAG_SECURE 를 어디에도 쓰지 않는다 — 그건 이미 확인했다)
      */
     private fun showHud() {
-        if (hud != null || !Settings.canDrawOverlays(this)) return
+        if (overlayHidden || hud != null || !Settings.canDrawOverlays(this)) return
         val op = currentProfile().hudOpacity
         if (op <= 0.01f) return
         val scr = Screen.info(this, targetDisplay())
@@ -338,7 +370,7 @@ class MapperService : Service(), Bridge.L {
             Bridge.service == null -> "Shizuku 연결 대기 중"
             Bridge.enabled -> "매핑 켜짐"
             else -> "매핑 꺼짐"
-        }
+        } + if (overlayHidden) " · 오버레이 숨김" else ""
         val prName = try { currentProfile().name } catch (_: Throwable) { "" }
         return Notification.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_stat)
@@ -349,6 +381,7 @@ class MapperService : Service(), Bridge.L {
             .addAction(Notification.Action.Builder(null, if (Bridge.enabled) "끄기" else "켜기", pi(ACTION_TOGGLE, 1)).build())
             .addAction(Notification.Action.Builder(null, "배치 편집", pi(ACTION_EDIT, 2)).build())
             .addAction(Notification.Action.Builder(null, "종료", pi(ACTION_STOP, 3)).build())
+            .addAction(Notification.Action.Builder(null, if (overlayHidden) "오버레이 보이기" else "오버레이 숨기기", pi(ACTION_HIDE_OVERLAY, 4)).build())
             .build()
     }
 
