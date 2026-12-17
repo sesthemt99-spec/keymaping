@@ -8,11 +8,12 @@ import org.junit.Test
 
 class GamePresetsTest {
 
-    @Test fun hasOnceHumanAndDiablo4Presets() {
+    @Test fun hasOnceHumanAndDiablo4AndPetitPlanetPresets() {
         val titles = GamePresets.all.map { it.title }
         assertTrue(titles.any { it.contains("원스휴먼") })
         assertTrue(titles.any { it.contains("디아블로") })
-        assertEquals(2, GamePresets.all.size)
+        assertTrue(titles.any { it.contains("쁘띠 플래닛") })
+        assertEquals(3, GamePresets.all.size)
     }
 
     @Test fun everyPresetHasTagsAndNotesAndAtLeastOneControl() {
@@ -25,13 +26,51 @@ class GamePresetsTest {
     }
 
     @Test fun everyPresetIncludesRepeatAndToggleMacroExamples() {
-        for (p in GamePresets.all) {
+        // 쁘띠 플래닛은 타이밍이 중요한 농사/낚시/채집·회전 조작 위주라 의도적으로 매크로가 없다 — 따로 검증한다
+        for (p in GamePresets.all.filter { it.key != "petit_planet" }) {
             val macros = p.build().controls.filter { it.type == CType.MACRO }
             assertTrue("${p.title}: REPEAT 매크로 예시가 없음", macros.any { it.macroMode == MacroModeKind.REPEAT })
             assertTrue("${p.title}: TOGGLE 매크로 예시가 없음", macros.any { it.macroMode == MacroModeKind.TOGGLE })
             // 매크로는 최소 한 지점 이상 누를 좌표가 있어야 실제로 동작한다
             macros.forEach { assertTrue(it.steps.isNotEmpty()) }
         }
+    }
+
+    @Test fun petitPlanetHasNoMacrosByDesign() {
+        val preset = GamePresets.byKey("petit_planet")
+        assertNotNull(preset)
+        val macros = preset!!.build().controls.filter { it.type == CType.MACRO }
+        assertTrue("쁘띠 플래닛은 타이밍 조작을 방해하지 않도록 매크로가 없어야 함", macros.isEmpty())
+    }
+
+    @Test fun petitPlanetKeyBindingsDoNotConflictWithGlobalShortcuts() {
+        // 전역 기본 단축키: 매핑 ON/OFF(패드 홈=316, F12=88), 오버레이 숨기기(F11=87), 마우스 조준 전환(`=41)
+        val reserved = setOf(316, 88, 87, 41)
+        val preset = GamePresets.byKey("petit_planet")
+        assertNotNull(preset)
+        val keys = preset!!.build().controls.flatMap { listOf(it.key, it.key2) }.filter { it != 0 }
+        keys.forEach { k ->
+            assertTrue("쁘띠 플래닛 키 바인딩($k)이 전역 단축키와 겹침", k !in reserved)
+        }
+    }
+
+    @Test fun petitPlanetHasExpectedControlScheme() {
+        val lay = GamePresets.byKey("petit_planet")!!.build()
+        fun hasKey(k: Int) = lay.controls.any { it.key == k || it.key2 == k }
+        assertTrue("WASD 이동 스틱 없음", lay.controls.any { it.type == CType.STICK && it.source == Src.WASD })
+        assertTrue("Shift(대시/스프린트) 없음", hasKey(42))
+        assertTrue("Space(점프/건너기) 없음", hasKey(57))
+        assertTrue("M1 좌클릭(주 도구 액션) 없음", hasKey(272))
+        assertTrue("F(상호작용/줍기/대화) 없음", hasKey(33))
+        assertTrue("Tab(도구 휠) 없음", hasKey(15))
+        assertTrue("T(정밀 모드 전환) 없음", hasKey(20))
+        assertTrue("Q(회전 반시계) 없음", hasKey(16))
+        assertTrue("E(회전 시계) 없음", hasKey(18))
+        assertTrue("=(줌 인) 없음", hasKey(13))
+        assertTrue("-(줌 아웃) 없음", hasKey(12))
+        assertTrue("J(임무 노트) 없음", hasKey(36))
+        assertTrue("Esc(메뉴/나가기) 없음", hasKey(1))
+        assertTrue("시점/마우스 AIM 컨트롤 없음", lay.controls.any { it.type == CType.AIM })
     }
 
     @Test fun buildReturnsFreshControlsEachTime_originalIsProtected() {
