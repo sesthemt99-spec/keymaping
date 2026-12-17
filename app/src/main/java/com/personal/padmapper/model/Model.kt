@@ -27,7 +27,39 @@ object MacroModeKind {
     const val TOGGLE = "toggle"      // 다시 누르면 멈춤
 }
 
-data class MacroStep(var x: Float, var y: Float, var hold: Int = 50, var delay: Int = 80) {
+/**
+ * 매크로 한 지점의 "누르는 시간"/"다음 지점까지 간격"(ms) 안전 범위.
+ * 너무 작으면(수 ms 이하) 실제 터치 드라이버/게임이 입력을 못 받아들이거나 기기에 부담을 주고,
+ * 너무 크면(수십 초) 매크로가 멈춘 것처럼 보이거나 배터리를 불필요하게 소모한다.
+ * 편집기 슬라이더뿐 아니라 K2er 변환 결과가 없는 값이나, 백업 JSON을 다른 곳에서 손으로 고쳐
+ * 가져오는 경우처럼 UI를 거치지 않는 경로까지 전부 이 범위로 보정한다.
+ */
+object MacroLimits {
+    const val MIN_HOLD_MS = 16     // 한 프레임 정도의 최소 누름 시간
+    const val MAX_HOLD_MS = 5_000  // 5초 (장시간 홀드형 상호작용용 매크로 대비)
+    const val MIN_DELAY_MS = 0
+    const val MAX_DELAY_MS = 5_000
+
+    fun clampHold(ms: Int): Int = ms.coerceIn(MIN_HOLD_MS, MAX_HOLD_MS)
+    fun clampDelay(ms: Int): Int = ms.coerceIn(MIN_DELAY_MS, MAX_DELAY_MS)
+}
+
+/**
+ * 매크로 한 지점(누를 좌표 + 시간). data class 가 아닌 일반 class 인 이유: hold/delay 는
+ * 언제 대입되더라도(생성자든, 편집기 슬라이더든, JSON 역직렬화든) [MacroLimits]로 항상 다시
+ * 보정돼야 해서 커스텀 setter 를 쓴다 — data class 의 주 생성자는 프로퍼티만 가질 수 있어서
+ * "생성자 파라미터는 그대로 받고 setter 는 따로 쓰는" 패턴을 쓸 수 없다.
+ */
+class MacroStep(x: Float, y: Float, hold: Int = 50, delay: Int = 80) {
+    var x: Float = x.coerceIn(0f, 1f)
+    var y: Float = y.coerceIn(0f, 1f)
+
+    /** 항상 안전한 범위 안의 값만 들어있도록, 대입할 때마다 보정한다 */
+    var hold: Int = MacroLimits.clampHold(hold)
+        set(v) { field = MacroLimits.clampHold(v) }
+    var delay: Int = MacroLimits.clampDelay(delay)
+        set(v) { field = MacroLimits.clampDelay(v) }
+
     fun toJson() = JSONObject().put("x", x.toDouble()).put("y", y.toDouble()).put("hold", hold).put("delay", delay)
     companion object {
         fun fromJson(o: JSONObject) = MacroStep(
@@ -123,7 +155,11 @@ data class Profile(
     var pkg: String = "",              // 연결된 게임 패키지 (비어있으면 수동 선택용)
     var deadzone: Float = 0.15f,
     var hudOpacity: Float = 0.0f,      // 플레이 중 버튼 위치 표시 투명도 (0 = 숨김)
-    var layouts: MutableMap<String, Layout> = mutableMapOf()
+    var layouts: MutableMap<String, Layout> = mutableMapOf(),
+    /** 내장 게임 프리셋에서 만들었을 때의 설명 메모(해상도/화면비 조정 팁 등). 직접 만든 프로필은 비어있다 */
+    var notes: String = "",
+    /** 분류용 태그 (예: "오픈월드", "ARPG"). 내장 프리셋에서 기본으로 들어온다 */
+    var tags: MutableList<String> = mutableListOf()
 ) {
     /** 현재 화면 모드의 배치. 없으면 가장 최근 다른 모드 배치를 복사해서 만든다. */
     fun layoutFor(sig: String): Layout {
@@ -137,6 +173,7 @@ data class Profile(
         val l = JSONObject(); layouts.forEach { (k, v) -> l.put(k, v.toJson()) }
         return JSONObject().put("id", id).put("name", name).put("pkg", pkg)
             .put("deadzone", deadzone.toDouble()).put("hud", hudOpacity.toDouble()).put("layouts", l)
+            .put("notes", notes).put("tags", JSONArray(tags))
     }
 
     companion object {
@@ -144,9 +181,13 @@ data class Profile(
             val lm = mutableMapOf<String, Layout>()
             val l = o.optJSONObject("layouts")
             if (l != null) for (k in l.keys()) lm[k] = Layout.fromJson(l.getJSONObject(k))
+            val tags = mutableListOf<String>()
+            val ta = o.optJSONArray("tags")
+            if (ta != null) for (i in 0 until ta.length()) tags += ta.optString(i)
             return Profile(
                 o.getString("id"), o.optString("name", "프로필"), o.optString("pkg", ""),
-                o.optDouble("deadzone", 0.15).toFloat(), o.optDouble("hud", 0.0).toFloat(), lm
+                o.optDouble("deadzone", 0.15).toFloat(), o.optDouble("hud", 0.0).toFloat(), lm,
+                o.optString("notes", ""), tags
             )
         }
     }

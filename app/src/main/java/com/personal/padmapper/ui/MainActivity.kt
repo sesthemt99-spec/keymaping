@@ -10,13 +10,20 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.FileProvider
+import com.personal.padmapper.model.GamePresets
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Presets
 import com.personal.padmapper.model.Profile
+import com.personal.padmapper.model.ProfileBackup
 import rikka.shizuku.Shizuku
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 import java.util.UUID
 
 class MainActivity : Activity(), Bridge.L {
@@ -25,6 +32,8 @@ class MainActivity : Activity(), Bridge.L {
 
     private val permListener = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { render() } }
     private val binderListener = Shizuku.OnBinderReceivedListener { runOnUiThread { render() } }
+
+    companion object { private const val REQ_IMPORT_BACKUP = 41 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +60,16 @@ class MainActivity : Activity(), Bridge.L {
     override fun onDisconnected() = render()
     override fun onEnabled(on: Boolean) = render()
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_IMPORT_BACKUP || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val text = try { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }
+            catch (_: Throwable) { null }
+        if (text.isNullOrBlank()) { toast("파일을 읽지 못했어요"); return }
+        importBackup(text)
+    }
+
     private fun reloadService() {
         if (MapperService.running) startService(Intent(this, MapperService::class.java).setAction(MapperService.ACTION_RELOAD))
     }
@@ -76,20 +95,26 @@ class MainActivity : Activity(), Bridge.L {
 
         // 1. 준비
         section("1. 준비")
+        val shizukuRunning = Bridge.shizukuRunning()
         val shizukuOk = Bridge.shizukuGranted()
+        val overlayOk = Settings.canDrawOverlays(this)
+        line(
+            if (shizukuOk && overlayOk) "✓ 입력 주입 권한 모두 준비됐어요"
+            else "⚠ 아래 항목을 확인해 주세요 — 입력 주입(게임패드/키보드/마우스 가로채기)에 필요해요",
+            16f
+        )
         line(when {
-            !Bridge.shizukuRunning() -> "✗ Shizuku 가 실행 중이 아니에요"
+            !shizukuRunning -> "✗ Shizuku 가 실행 중이 아니에요"
             !shizukuOk -> "△ Shizuku 실행 중 · 권한 필요"
             else -> "✓ Shizuku 준비됨"
         })
         if (!shizukuOk) row(
-            (if (Bridge.shizukuRunning()) "Shizuku 권한 허용" else "Shizuku 설치/실행") to {
-                if (Bridge.shizukuRunning()) {
+            (if (shizukuRunning) "Shizuku 권한 허용" else "Shizuku 설치/실행") to {
+                if (shizukuRunning) {
                     try { Shizuku.requestPermission(1) } catch (_: Throwable) { }
                 } else openShizuku()
             }
         )
-        val overlayOk = Settings.canDrawOverlays(this)
         line(if (overlayOk) "✓ 다른 앱 위에 표시 허용됨" else "✗ 다른 앱 위에 표시 권한 필요")
         if (!overlayOk) row("권한 열기" to {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -131,10 +156,22 @@ class MainActivity : Activity(), Bridge.L {
         section("3. 프로필 (게임별 배치)")
         val list = store.profiles()
         val activeId = store.active().id
+        if (list.size > 1) {
+            line("빠른 전환 (눌러서 바로 사용)", 13f)
+            val chipRow = Ui.hbox(this)
+            for (p in list) {
+                chipRow.addView(Ui.chip(this, p.name, p.id == activeId) {
+                    store.activeId = p.id; reloadService(); render()
+                })
+            }
+            root.addView(HorizontalScrollView(this).apply { addView(chipRow) })
+        }
         for (p in list) {
             val game = if (p.pkg.isEmpty()) "수동 선택용" else "자동: ${appLabel(p.pkg)}"
+            val tagsLine = if (p.tags.isNotEmpty()) " · 태그: " + p.tags.joinToString() else ""
             val t = TextView(this).apply {
-                text = (if (p.id == activeId) "● " else "○ ") + p.name + "\n     " + game + " · 화면 모드 ${p.layouts.size}개"
+                text = (if (p.id == activeId) "● " else "○ ") + p.name + "\n     " + game +
+                    " · 화면 모드 ${p.layouts.size}개" + tagsLine
                 textSize = 16f
                 setPadding(0, dp(10), 0, dp(10))
                 setOnClickListener { profileMenu(p) }
@@ -142,7 +179,10 @@ class MainActivity : Activity(), Bridge.L {
             root.addView(t)
         }
         row("＋ 새 프로필" to { newProfile() }, "⇩ K2er 에서 가져오기" to { importK2er() })
+        row("🎮 내장 게임 프리셋에서 만들기" to { pickGamePreset() })
         line("프로필을 누르면 편집/게임 연결/설정을 할 수 있어요. 게임을 연결하면 그 게임이 켜질 때 자동으로 바뀌어요.", 13f)
+        row("⇪ 백업 내보내기 (JSON)" to { exportBackup() }, "⇩ 백업 가져오기 (JSON)" to { pickImportBackup() })
+        line("백업은 모든 프로필(배치·매크로 포함)을 JSON 파일 하나로 내보내요. 기기를 바꾸거나 실수로 지웠을 때 복구할 수 있어요.", 13f)
 
         // 4. 단축키
         section("4. 단축키")
@@ -247,7 +287,7 @@ class MainActivity : Activity(), Bridge.L {
     }
 
     private fun profileMenu(p: Profile) {
-        val items = arrayOf(
+        val items = mutableListOf(
             "이 프로필 사용 (수동 선택)",
             "배치 편집 (현재 화면 위에서)",
             "게임 연결 (자동 전환)",
@@ -255,10 +295,11 @@ class MainActivity : Activity(), Bridge.L {
             "이름 바꾸기",
             "데드존 / 배치 표시 설정",
             "현재 화면 모드 배치를 프리셋으로 초기화",
-            "복제",
+            "복제 (이름 입력)",
             "삭제"
         )
-        Ui.show(AlertDialog.Builder(this).setTitle(p.name).setItems(items) { _, i ->
+        val notesIdx = if (p.notes.isNotBlank()) { items += "설명 메모 보기"; items.size - 1 } else -1
+        Ui.show(AlertDialog.Builder(this).setTitle(p.name).setItems(items.toTypedArray()) { _, i ->
             when (i) {
                 0 -> { store.activeId = p.id; reloadService(); render() }
                 1 -> {
@@ -273,8 +314,8 @@ class MainActivity : Activity(), Bridge.L {
                 6 -> pickPreset { idx ->
                     p.layouts[MapperService.currentSig.ifEmpty { Screen.info(this).sig }] = Presets.build(idx); store.saveProfile(p); reloadService(); render()
                 }
-                7 -> {
-                    val cp = Profile.fromJson(p.toJson()); cp.id = UUID.randomUUID().toString(); cp.name = p.name + " 복사본"; cp.pkg = ""
+                7 -> input("복제한 프로필 이름", p.name + " 복사본") { newName ->
+                    val cp = Profile.fromJson(p.toJson()); cp.id = UUID.randomUUID().toString(); cp.name = newName; cp.pkg = ""
                     store.saveProfile(cp); render()
                 }
                 8 -> {
@@ -285,8 +326,87 @@ class MainActivity : Activity(), Bridge.L {
                             store.saveProfiles(list.filter { it.id != p.id }); reloadService(); render()
                         }.setNegativeButton("취소", null), false)
                 }
+                notesIdx -> Ui.show(AlertDialog.Builder(this).setTitle("${p.name} · 설명 메모")
+                    .setMessage((if (p.tags.isNotEmpty()) "태그: ${p.tags.joinToString()}\n\n" else "") + p.notes)
+                    .setPositiveButton("확인", null), false)
             }
         }, false)
+    }
+
+    /** 내장 게임 프리셋(원본 보호) → 선택 시 내 프로필로 복사해서 추가한다 */
+    private fun pickGamePreset() {
+        val presets = GamePresets.all
+        val labels = presets.map { it.title + "\n     " + it.tags.joinToString() }.toTypedArray()
+        Ui.show(AlertDialog.Builder(this).setTitle("내장 게임 프리셋 (선택하면 내 프로필로 복사돼요)")
+            .setItems(labels) { _, i ->
+                val preset = presets[i]
+                val pr = GamePresets.toProfile(preset)
+                store.saveProfile(pr)
+                reloadService()
+                Ui.show(AlertDialog.Builder(this).setTitle("'${pr.name}' 프로필을 만들었어요")
+                    .setMessage("태그: ${preset.tags.joinToString()}\n\n${preset.notes}")
+                    .setPositiveButton("확인") { _, _ -> render() }, false)
+            }, false)
+    }
+
+    // ───────────────────────── 백업 내보내기 / 가져오기 ─────────────────────────
+
+    private fun exportBackup() {
+        val list = store.profiles()
+        val json = ProfileBackup.export(list, System.currentTimeMillis())
+        try {
+            val dir = File(cacheDir, "backups").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date())
+            val file = File(dir, "padmapper_backup_$stamp.json")
+            file.writeText(json)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).setType("application/json")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, "프로필 백업 내보내기 (프로필 ${list.size}개)"))
+        } catch (e: Throwable) {
+            toast("백업 파일을 만들지 못했어요: ${e.message}")
+        }
+    }
+
+    private fun pickImportBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+        try { startActivityForResult(intent, REQ_IMPORT_BACKUP) }
+        catch (_: Throwable) { toast("파일 선택 화면을 열지 못했어요 (파일 관리자 앱이 필요해요)") }
+    }
+
+    private fun importBackup(json: String) {
+        val found = ProfileBackup.parse(json)
+        if (found.isNullOrEmpty()) {
+            Ui.show(AlertDialog.Builder(this).setTitle("백업 가져오기")
+                .setMessage("이 파일에서 프로필을 찾지 못했어요. 패드매퍼에서 내보낸 백업 JSON 파일이 맞는지 확인해 주세요.")
+                .setPositiveButton("확인", null), false)
+            return
+        }
+        val existing = store.profiles()
+        val labels = found.map { pr ->
+            val dup = existing.any { it.name == pr.name }
+            pr.name + "\n     화면 모드 ${pr.layouts.size}개" + (if (dup) " · 같은 이름 있음(덮어씀)" else "")
+        }.toTypedArray()
+        val checked = BooleanArray(found.size) { true }
+        Ui.show(AlertDialog.Builder(this).setTitle("가져올 프로필 선택 (${found.size}개)")
+            .setMultiChoiceItems(labels, checked) { _, i, v -> checked[i] = v }
+            .setPositiveButton("가져오기") { _, _ ->
+                val list = store.profiles()
+                var n = 0
+                found.forEachIndexed { i, pr ->
+                    if (!checked[i]) return@forEachIndexed
+                    pr.id = UUID.randomUUID().toString() // 기존 프로필과 id 충돌 방지
+                    list.removeAll { it.name == pr.name }
+                    list += pr
+                    n++
+                }
+                store.saveProfiles(list)
+                reloadService(); render()
+                toast("프로필 ${n}개를 가져왔어요")
+            }
+            .setNegativeButton("취소", null), false)
     }
 
     private fun settingsDialog(p: Profile) {
