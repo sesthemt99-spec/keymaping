@@ -126,11 +126,21 @@ data class Control(
 /** 한 화면 모드(해상도/배율)에서의 배치 */
 data class Layout(
     var sceneNames: MutableList<String> = mutableListOf("장면 1"),
-    var controls: MutableList<Control> = mutableListOf()
+    var controls: MutableList<Control> = mutableListOf(),
+    /**
+     * 이 배치가 실제로 쓰였던(또는 맞춰진) "기준 화면"의 가로/세로 픽셀 크기. 가로세로 비율과
+     * 방향(세로 화면이면 refH > refW)은 이 두 값만으로 구할 수 있어 따로 저장하지 않는다.
+     * 0 이면 "아직 기록되지 않음" — 이전 버전에서 저장된 배치이거나, 실제 화면에서 한 번도 쓰인
+     * 적이 없는 배치라는 뜻이며, 이 경우 [ScreenCalibration] 의 자동 화면비 보정은 건너뛰고
+     * 좌표를 그대로 쓴다(기존 동작과 동일 — 하위 호환).
+     */
+    var refW: Int = 0,
+    var refH: Int = 0
 ) {
     fun toJson(): JSONObject {
         val a = JSONArray(); controls.forEach { a.put(it.toJson()) }
         return JSONObject().put("scenes", JSONArray(sceneNames)).put("controls", a)
+            .put("refW", refW).put("refH", refH)
     }
 
     fun copyDeep(): Layout = fromJson(toJson())
@@ -144,7 +154,7 @@ data class Layout(
             val cs = mutableListOf<Control>()
             val c = o.optJSONArray("controls")
             if (c != null) for (i in 0 until c.length()) cs.add(Control.fromJson(c.getJSONObject(i)))
-            return Layout(sn, cs)
+            return Layout(sn, cs, o.optInt("refW", 0), o.optInt("refH", 0))
         }
     }
 }

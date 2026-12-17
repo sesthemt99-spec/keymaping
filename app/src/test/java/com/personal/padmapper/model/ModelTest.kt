@@ -117,6 +117,23 @@ class ModelTest {
         assertTrue(back.controls.isEmpty())
     }
 
+    @Test fun layoutRoundTripsReferenceScreenSize() {
+        val lay = Layout(refW = 3040, refH = 1904)
+        val back = Layout.fromJson(lay.toJson())
+        assertEquals(3040, back.refW)
+        assertEquals(1904, back.refH)
+    }
+
+    @Test fun layoutFromJsonDefaultsReferenceScreenSizeToZeroWhenAbsent() {
+        // 이 기능 이전 버전에서 저장된 배치(refW/refH 필드가 아예 없음)를 읽어도 깨지지 않아야 하고,
+        // "기준 화면 정보 없음"을 뜻하는 0 이 기본값이어야 한다(자동 화면비 보정이 건너뛰어짐).
+        val o = Layout().toJson()
+        o.remove("refW"); o.remove("refH")
+        val back = Layout.fromJson(o)
+        assertEquals(0, back.refW)
+        assertEquals(0, back.refH)
+    }
+
     @Test fun profileRoundTripsMultipleLayouts() {
         val p = Profile(id = "p1", name = "FPS 프로필", pkg = "com.example.game", deadzone = 0.2f, hudOpacity = 0.3f)
         p.layouts["1920x1080"] = Layout(controls = mutableListOf(Control(type = CType.TAP, key = 1)))
