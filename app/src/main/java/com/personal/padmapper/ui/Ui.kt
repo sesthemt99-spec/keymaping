@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
@@ -17,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
@@ -70,6 +73,28 @@ object Ui {
         setBackgroundColor(if (active) 0xFF3D5AFE.toInt() else 0xFF37474F.toInt())
         setTextColor(Color.WHITE)
         layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dp(8) }
+        setOnClickListener { onClick() }
+    }
+
+    /**
+     * 목록에서 하나를 고르는 카드형 버튼 행 (예: 내장 게임 프리셋 선택).
+     * 배경(둥근 사각형 채움)·테두리(구분선 역할)·눌렀을 때의 리플 피드백을 모두 갖춘
+     * 빈 세로 컨테이너를 반환한다 — 호출하는 쪽에서 제목/태그 등 내용 뷰를 추가하면 된다.
+     */
+    fun card(ctx: Context, onClick: () -> Unit): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(ctx.dp(16), ctx.dp(14), ctx.dp(16), ctx.dp(14))
+        background = GradientDrawable().apply {
+            setColor(0xFF2D3A45.toInt())
+            setStroke(ctx.dp(1), 0xFF46565F.toInt())
+            cornerRadius = ctx.dp(12).toFloat()
+        }
+        val out = TypedValue()
+        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+        if (out.resourceId != 0) foreground = ContextCompat.getDrawable(ctx, out.resourceId)
+        isClickable = true
+        isFocusable = true
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(10) }
         setOnClickListener { onClick() }
     }
 

@@ -357,14 +357,7 @@ class MainActivity : Activity(), Bridge.L {
                     val cp = Profile.fromJson(p.toJson()); cp.id = UUID.randomUUID().toString(); cp.name = newName; cp.pkg = ""
                     store.saveProfile(cp); render()
                 }
-                8 -> {
-                    val list = store.profiles()
-                    if (list.size <= 1) { toast("프로필이 하나는 있어야 해요"); return@setItems }
-                    Ui.show(AlertDialog.Builder(this).setMessage("'${p.name}' 프로필을 삭제할까요?")
-                        .setPositiveButton("삭제") { _, _ ->
-                            store.saveProfiles(list.filter { it.id != p.id }); reloadService(); render()
-                        }.setNegativeButton("취소", null), false)
-                }
+                8 -> deleteProfile(p)
                 notesIdx -> Ui.show(AlertDialog.Builder(this).setTitle("${p.name} · 설명 메모")
                     .setMessage((if (p.tags.isNotEmpty()) "태그: ${p.tags.joinToString()}\n\n" else "") + p.notes)
                     .setPositiveButton("확인", null), false)
@@ -372,20 +365,53 @@ class MainActivity : Activity(), Bridge.L {
         }, false)
     }
 
-    /** 내장 게임 프리셋(원본 보호) → 선택 시 내 프로필로 복사해서 추가한다 */
+    /**
+     * 프로필을 삭제한다. 삭제 전 확인 다이얼로그를 보여주고,
+     * - 마지막 남은 프로필은 지울 수 없게 막고(방어 로직),
+     * - 지금 활성화된 프로필을 지우는 경우 남은 프로필 중 하나로 안전하게 전환한다.
+     */
+    private fun deleteProfile(p: Profile) {
+        val list = store.profiles()
+        if (list.size <= 1) { toast("프로필이 하나는 있어야 해요 — 마지막 프로필은 지울 수 없어요"); return }
+        Ui.show(AlertDialog.Builder(this).setTitle("프로필 삭제")
+            .setMessage("'${p.name}' 프로필을 삭제할까요?\n배치·매크로 설정이 모두 사라지고 되돌릴 수 없어요.")
+            .setPositiveButton("삭제") { _, _ ->
+                // 삭제 시점에 다시 한번 최신 목록을 읽어, 그사이 목록이 바뀌었어도 안전하게 처리한다.
+                val current = store.profiles()
+                val remaining = current.filter { it.id != p.id }
+                if (remaining.isEmpty()) { toast("프로필이 하나는 있어야 해요 — 마지막 프로필은 지울 수 없어요"); return@setPositiveButton }
+                store.saveProfiles(remaining)
+                if (store.activeId == p.id) store.activeId = remaining.first().id
+                reloadService(); render()
+                toast("'${p.name}' 프로필을 삭제했어요")
+            }
+            .setNegativeButton("취소", null), false)
+    }
+
+    /** 내장 게임 프리셋(원본 보호) → 선택 시 내 프로필로 복사해서 추가한다.
+     *  카드형 버튼 행으로 보여줘서, 눌렀을 때 바로 내 프로필로 복사된다는 점이 직관적으로 보이게 한다. */
     private fun pickGamePreset() {
         val presets = GamePresets.all
-        val labels = presets.map { it.title + "\n     " + it.tags.joinToString() }.toTypedArray()
-        Ui.show(AlertDialog.Builder(this).setTitle("내장 게임 프리셋 (선택하면 내 프로필로 복사돼요)")
-            .setItems(labels) { _, i ->
-                val preset = presets[i]
+        var dialog: AlertDialog? = null
+        val box = Ui.vbox(this).apply { setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        for (preset in presets) {
+            val card = Ui.card(this) {
+                dialog?.dismiss()
                 val pr = GamePresets.toProfile(preset)
                 store.saveProfile(pr)
                 reloadService()
                 Ui.show(AlertDialog.Builder(this).setTitle("'${pr.name}' 프로필을 만들었어요")
                     .setMessage("태그: ${preset.tags.joinToString()}\n\n${preset.notes}")
                     .setPositiveButton("확인") { _, _ -> render() }, false)
-            }, false)
+            }
+            card.addView(Ui.text(this, preset.title, 17f, true).apply { setTextColor(0xFFFFFFFF.toInt()) })
+            card.addView(Ui.text(this, preset.tags.joinToString(" · "), 13f).apply { setTextColor(0xFFB0BEC5.toInt()) })
+            card.addView(Ui.text(this, "눌러서 내 프로필로 복사", 12f).apply { setTextColor(0xFF80CBC4.toInt()) })
+            box.addView(card)
+        }
+        dialog = Ui.show(AlertDialog.Builder(this).setTitle("내장 게임 프리셋 (카드를 누르면 내 프로필로 복사돼요)")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setNegativeButton("닫기", null), false)
     }
 
     // ───────────────────────── 백업 내보내기 / 가져오기 ─────────────────────────
