@@ -80,10 +80,10 @@ jobs:
       - name: 단위 테스트 (릴리스 전 최종 확인)
         run: ./gradlew testReleaseUnitTest --no-daemon
 
-      - name: 릴리스 키스토어 복원 (GitHub Secrets)
+      - name: 릴리스 키스토어 복원 (Repository secrets)
         id: keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
         run: |
           set -euo pipefail
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
@@ -91,7 +91,7 @@ jobs:
             echo "path=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
-            echo "⚠️ RELEASE_KEYSTORE_BASE64 시크릿이 없어 디버그 키로 대체 서명합니다."
+            echo "⚠️ SIGNING_KEY_STORE_BASE64 시크릿이 없어 디버그 키로 대체 서명합니다."
             echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -115,10 +115,10 @@ jobs:
 
       - name: 릴리스 APK 빌드 (서명)
         env:
-          RELEASE_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          SIGNING_KEY_STORE_PATH: ${{ steps.keystore.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
       - name: 체크섬 생성

@@ -94,6 +94,16 @@ class Store(ctx: Context) {
     fun modeName(sig: String): String? = p.getString("mode_$sig", null)
     fun setModeName(sig: String, name: String) { p.edit().putString("mode_$sig", name).apply() }
 
+    /** 앱 시작 시 GitHub Releases 에서 자동으로 업데이트를 확인할지 */
+    var autoUpdateCheck: Boolean
+        get() = p.getBoolean("autoUpdateCheck", true)
+        set(v) { p.edit().putBoolean("autoUpdateCheck", v).apply() }
+
+    /** 마지막으로 업데이트를 확인한 시각 (epoch millis, 0 = 확인한 적 없음) */
+    var lastUpdateCheckAt: Long
+        get() = p.getLong("lastUpdateCheckAt", 0L)
+        set(v) { p.edit().putLong("lastUpdateCheckAt", v).apply() }
+
     private fun ints(k: String, def: IntArray): IntArray {
         val s = p.getString(k, null) ?: return def
         return s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()

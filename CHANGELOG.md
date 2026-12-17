@@ -3,9 +3,10 @@
 ## 1.7.0
 - **매크로 실행 방식 추가**: 기존 "시퀀스"(누르면 한 번 훑고 끝)에 더해 **연타**(누르고 있는 동안 반복)와 **토글**(다시 누르면 멈춤) 모드를 추가했어요. 배치 편집기의 매크로 설정에서 고를 수 있어요.
 - **내부 구조 정리(고도화)**: `MapperEngine`에 뒤섞여 있던 데드존/감도 곡선 계산과 매크로 상태 관리를 각각 `AnalogMath`, `MacroScheduler`라는 안드로이드에 의존하지 않는 순수 코틀린 모듈로 분리했어요. 동작은 그대로 유지하면서 독립적으로 테스트할 수 있게 됐어요.
-- **단위 테스트 대폭 추가**: 데드존/감도 곡선/WASD 합산 벡터(`AnalogMathTest`), 매크로 연타·토글·시퀀스 상태 머신(`MacroSchedulerTest`), 프로필/배치/컨트롤 JSON 저장·불러오기 왕복(`ModelTest`)까지 포함해 38개 테스트가 모두 통과해요.
+- **앱 내 자동 업데이트 추가**: 공개 GitHub Releases(`sesthemt99-spec/keymaping`)를 인증 없이 조회해서 새 버전이 있으면 알려주고, APK를 받아 SHA-256 체크섬까지 검증한 뒤 설치 화면으로 넘겨줘요. 설정 화면에서 "지금 업데이트 확인" 버튼과 "앱 시작 시 자동으로 업데이트 확인" 켜고 끄기, 마지막 확인 시각을 볼 수 있어요. 기존 프로필·K2er로 가져온 키매핑·배치 설정은 그대로 유지돼요.
+- **단위 테스트 대폭 추가**: 데드존/감도 곡선/WASD 합산 벡터(`AnalogMathTest`), 매크로 연타·토글·시퀀스 상태 머신(`MacroSchedulerTest`), 프로필/배치/컨트롤 JSON 저장·불러오기 왕복(`ModelTest`), 업데이트 버전 비교·릴리스 JSON 파싱·체크섬 검증·다운로드 진행률(`VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`)까지 포함해 76개 테스트가 모두 통과해요.
 - **Lint 오류 수정**: 앱 테마가 `minSdk`(28)보다 높은 API를 요구하던 문제를 고쳐서, Android 16 이전 기기에서도 테마 적용이 안전해졌어요.
-- **GitHub Actions 자동화 도입**: PR/푸시마다 lint·단위 테스트·APK 빌드를 자동 검증하는 CI와, 제목에 `[release]`가 포함된 PR이 main에 머지되면 버전 태그·서명 APK·GitHub Release를 자동 생성하는 릴리스 워크플로를 추가했어요.
+- **GitHub Actions 자동화 도입**: PR/푸시마다 lint·단위 테스트·APK 빌드를 자동 검증하는 CI와, 제목에 `[release]`가 포함된 PR이 main에 머지되면 버전 태그·서명 APK·GitHub Release(APK + SHA-256 체크섬)를 자동 생성하는 릴리스 워크플로를 추가했어요. 서명 시크릿 이름은 `SIGNING_KEY_STORE_BASE64`/`SIGNING_STORE_PASSWORD`/`SIGNING_KEY_ALIAS`/`SIGNING_KEY_PASSWORD`예요.
 - `.gitignore`에 `*.apk`/`*.aab`/`*.jks` 등 빌드 산출물·서명 키 전용 패턴을 보강했어요.
 
 ## 1.6
