@@ -12,6 +12,8 @@
 - USB-C 허브로 연결한 유선 패드·키보드·마우스·터치패드 인식
 - [K2er](https://k2er.com) 개인 키매핑 가져오기
 - **앱 내 자동 업데이트**: GitHub Releases에서 새 버전을 확인하고, 받아서 바로 설치할 수 있어요
+- **내장 게임 프리셋**: 원스휴먼·디아블로 4 완성형 배치를 내 프로필로 바로 복사해서 쓸 수 있어요
+- 프로필 빠른 전환, 백업(JSON 내보내기·가져오기)
 
 ## 요구 사항
 
@@ -60,6 +62,20 @@
 - K2er 앱에서 게임별로 프리셋을 적용해 두면, 패드매퍼의 **⇩ K2er에서 가져오기**로 버튼 위치·키·스틱·시점·매크로를 그대로 옮길 수 있어요.
 - K2er가 태블릿에 저장한 내 설정만 가져와요. K2er 서버의 유료 프리셋 라이브러리는 가져오지 않아요.
 
+### 내장 게임 프리셋
+
+프로필 화면의 **🎮 내장 게임 프리셋에서 만들기**를 누르면 완성형 배치를 바로 고를 수 있어요. 원본은 항상 보호되고(선택할 때마다 새로 복사해서 내 프로필로 만들어요), 고른 직후에 태그와 조정 메모를 다이얼로그로 보여줘요.
+
+- **원스휴먼(Once Human)** — 이동(스틱/WASD)·시점(오른쪽 스틱/마우스), 사격·조준·점프·웅크리기·질주·재장전·무기 전환·상호작용/루팅·무기 메뉴(모듈) 등 기본 전투 배치, 그리고 **연사 보조(REPEAT)**·**채집 유지(TOGGLE)** 매크로 예시가 들어있어요.
+- **디아블로 4(Diablo 4)** — 이동·시점, 기본 공격·회피·핵심 스킬 3개·궁극기·물약·상호작용·탈것 배치, 그리고 **기본공격 연타(REPEAT)**·**스킬 콤보 반복(TOGGLE)** 매크로 예시가 들어있어요.
+
+두 프리셋 모두 화면 비율(태블릿 가로/세로, 외부 모니터·데스크톱 모드)이 바뀌면 그 화면 모드로 처음 들어갈 때 한 번만 좌표를 손보면 되도록, 프로필의 "설명 메모 보기"(프로필 메뉴)에 뭘 조정하면 좋은지 적어놨어요.
+
+### 프로필 백업 (JSON 내보내기·가져오기)
+
+- **⇪ 백업 내보내기**: 모든 프로필(배치·매크로 포함)을 JSON 파일 하나로 만들어 "다른 앱으로 전달" 화면을 띄워줘요. 파일 앱, 메신저, 클라우드 등 원하는 곳으로 보내 보관하면 돼요.
+- **⇩ 백업 가져오기**: 그 JSON 파일을 다시 선택하면, 안에 들어있는 프로필 목록을 보여주고 원하는 것만 골라서 복원할 수 있어요(같은 이름의 프로필이 있으면 덮어써요). 기기를 바꾸거나 실수로 프로필을 지웠을 때 유용해요.
+
 ### 자동 업데이트
 
 메인 화면 **업데이트** 항목에서:
@@ -89,7 +105,7 @@ app/src/main/java/com/personal/padmapper/
 │  ├─ MapperEngine.kt                     위 모듈들을 엮어 이벤트 루프를 돌리는 오케스트레이션
 │  ├─ TouchInjector.kt                    숨은 API로 합성 터치 주입
 │  └─ MapperUserService.kt                Shizuku UserService 진입점 (AIDL 구현체)
-├─ model/    프로필·배치·컨트롤 데이터 모델과 JSON 직렬화, K2er 가져오기, 프리셋
+├─ model/    프로필·배치·컨트롤 데이터 모델과 JSON 직렬화, K2er 가져오기, 프리셋(장르별 빈 배치 + 내장 게임 프리셋), 백업
 ├─ update/   자동 업데이트: GitHub Releases 조회, 버전 비교, APK 다운로드·체크섬 검증, 설치 흐름
 └─ ui/       메인 화면, 배치 편집기, 플로팅 서비스/오버레이, 화면 정보·설정 저장, 업데이트 다이얼로그
 ```
@@ -102,11 +118,11 @@ app/src/main/java/com/personal/padmapper/
 export ANDROID_HOME=/path/to/android-sdk
 
 ./gradlew lintRelease           # 정적 분석 (경고만 있으면 통과, 오류는 빌드 실패)
-./gradlew testReleaseUnitTest    # 단위 테스트 (장치 분류, 데드존/감도 곡선, 매크로 상태 머신, 프로필 JSON 왕복, K2er 변환, 자동 업데이트)
+./gradlew testReleaseUnitTest    # 단위 테스트 (장치 분류, 데드존/감도 곡선, 매크로 상태 머신, 프로필 JSON 왕복, K2er 변환, 자동 업데이트, 내장 프리셋, 백업)
 ./gradlew assembleRelease        # 릴리스 APK 빌드
 ```
 
-단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`, 그리고 자동 업데이트의 `VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`). 일부는 실제 태블릿/K2er에서 받은 데이터나 실제 GitHub Releases API 응답 형식을 `app/src/test/resources/`나 테스트 코드 안에 샘플로 넣어두고 그걸로 검증해요.
+단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`, 자동 업데이트의 `VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`, 그리고 내장 프리셋/백업의 `GamePresetsTest`/`ProfileBackupTest`). 일부는 실제 태블릿/K2er에서 받은 데이터나 실제 GitHub Releases API 응답 형식을 `app/src/test/resources/`나 테스트 코드 안에 샘플로 넣어두고 그걸로 검증해요.
 
 프로젝트 루트의 `keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`, 없으면 `keytool`로 직접 만들어도 돼요)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
 

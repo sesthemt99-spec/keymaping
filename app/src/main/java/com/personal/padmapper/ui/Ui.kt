@@ -61,6 +61,16 @@ object Ui {
         setOnClickListener { onClick() }
     }
 
+    /** 가로로 나열하는 작은 선택 버튼 (프로필 빠른 전환 등). active 면 강조색으로 표시한다 */
+    fun chip(ctx: Context, s: String, active: Boolean, onClick: () -> Unit): TextView = TextView(ctx).apply {
+        text = s; textSize = 14f
+        setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
+        setBackgroundColor(if (active) 0xFF3D5AFE.toInt() else 0xFF37474F.toInt())
+        setTextColor(Color.WHITE)
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dp(8) }
+        setOnClickListener { onClick() }
+    }
+
     /** 0..steps 슬라이더 → min..max */
     fun slider(ctx: Context, label: String, min: Float, max: Float, value: Float, fmt: (Float) -> String, onChange: (Float) -> Unit): View {
         val box = vbox(ctx).apply { setPadding(0, 0, 0, 0) }

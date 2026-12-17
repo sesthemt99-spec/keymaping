@@ -24,6 +24,40 @@ class ModelTest {
         assertEquals(80, back.delay)
     }
 
+    @Test fun macroStepClampsHoldAndDelayOnConstruction() {
+        val tooSmall = MacroStep(0.5f, 0.5f, hold = -100, delay = -5)
+        assertEquals(MacroLimits.MIN_HOLD_MS, tooSmall.hold)
+        assertEquals(MacroLimits.MIN_DELAY_MS, tooSmall.delay)
+
+        val tooBig = MacroStep(0.5f, 0.5f, hold = 999_999, delay = 999_999)
+        assertEquals(MacroLimits.MAX_HOLD_MS, tooBig.hold)
+        assertEquals(MacroLimits.MAX_DELAY_MS, tooBig.delay)
+    }
+
+    @Test fun macroStepClampsHoldAndDelayFromCorruptJson() {
+        // 손으로 고치거나 다른 기기에서 가져온 백업처럼, UI를 거치지 않은 값도 항상 보정돼야 한다
+        val o = JSONObject().put("x", 0.5).put("y", 0.5).put("hold", -1).put("delay", 50_000)
+        val back = MacroStep.fromJson(o)
+        assertEquals(MacroLimits.MIN_HOLD_MS, back.hold)
+        assertEquals(MacroLimits.MAX_DELAY_MS, back.delay)
+    }
+
+    @Test fun macroStepClampsOnDirectAssignment() {
+        val s = MacroStep(0.5f, 0.5f)
+        s.hold = 0
+        s.delay = -10
+        assertEquals(MacroLimits.MIN_HOLD_MS, s.hold)
+        assertEquals(MacroLimits.MIN_DELAY_MS, s.delay)
+        s.hold = Int.MAX_VALUE
+        assertEquals(MacroLimits.MAX_HOLD_MS, s.hold)
+    }
+
+    @Test fun macroStepClampsOutOfRangeCoordinates() {
+        val s = MacroStep(-0.5f, 1.5f)
+        assertEquals(0f, s.x, 1e-6f)
+        assertEquals(1f, s.y, 1e-6f)
+    }
+
     @Test fun controlRoundTripsAllFieldsIncludingMacro() {
         val c = Control(
             type = CType.MACRO, x = 0.1f, y = 0.9f, key = 304, key2 = 305,
@@ -112,5 +146,23 @@ class ModelTest {
         val lay = p.layoutFor("sig")
         assertTrue(lay.controls.isEmpty())
         assertEquals(listOf("장면 1"), lay.sceneNames)
+    }
+
+    @Test fun profileRoundTripsNotesAndTags() {
+        val p = Profile(id = "p1", name = "원스휴먼")
+        p.notes = "해상도별 조정 메모"
+        p.tags = mutableListOf("오픈월드", "슈터")
+        val back = Profile.fromJson(p.toJson())
+        assertEquals(p.notes, back.notes)
+        assertEquals(p.tags, back.tags)
+    }
+
+    @Test fun profileFromJsonDefaultsNotesAndTagsWhenAbsent() {
+        // 1.7.x 이전 버전에서 저장된 프로필(필드가 없던 시절)을 읽어도 깨지지 않아야 한다
+        val o = Profile(id = "p1", name = "n").toJson()
+        o.remove("notes"); o.remove("tags")
+        val back = Profile.fromJson(o)
+        assertEquals("", back.notes)
+        assertTrue(back.tags.isEmpty())
     }
 }

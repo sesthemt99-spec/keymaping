@@ -25,6 +25,7 @@ import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.MacroLimits
 import com.personal.padmapper.model.MacroModeKind
 import com.personal.padmapper.model.MacroStep
 import com.personal.padmapper.model.Presets
@@ -290,10 +291,14 @@ class EditorOverlay(
 
         if (c.type == CType.MACRO) {
             box.addView(Ui.text(tc, "지점 ${c.steps.size}개 녹화됨", bold = true))
-            val hold = c.steps.firstOrNull()?.hold ?: 50
-            val delay = c.steps.firstOrNull()?.delay ?: 80
-            box.addView(Ui.slider(tc, "누르는 시간", 20f, 500f, hold.toFloat(), { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.hold = v.toInt() } })
-            box.addView(Ui.slider(tc, "다음 터치까지 간격", 0f, 1000f, delay.toFloat(), { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.delay = v.toInt() } })
+            val hold = (c.steps.firstOrNull()?.hold ?: 50).coerceIn(MacroLimits.MIN_HOLD_MS, 2000)
+            val delay = (c.steps.firstOrNull()?.delay ?: 80).coerceIn(MacroLimits.MIN_DELAY_MS, 2000)
+            // 슬라이더 범위 자체도 MacroLimits 와 같은 상식적인 범위 안으로 두고,
+            // 실제 대입은 MacroStep 의 setter(clampHold/clampDelay)가 한 번 더 보정한다.
+            box.addView(Ui.slider(tc, "누르는 시간 (연타/토글의 반복 간격에 영향)", MacroLimits.MIN_HOLD_MS.toFloat(), 2000f, hold.toFloat(),
+                { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.hold = v.toInt() } })
+            box.addView(Ui.slider(tc, "다음 지점까지 간격", MacroLimits.MIN_DELAY_MS.toFloat(), 2000f, delay.toFloat(),
+                { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.delay = v.toInt() } })
             box.addView(Ui.button(tc, "지점 다시 녹화") { dialog?.dismiss(); startRecord(c) })
 
             box.addView(Ui.text(tc, "실행 방식", bold = true))

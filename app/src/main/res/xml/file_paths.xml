@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 자동 업데이트가 받은 APK는 cacheDir/updates/ 아래에 저장된다 -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 자동 업데이트가 받은 APK는 cacheDir/updates/ 아래에 저장된다 -->
     <cache-path name="updates" path="updates/" />
+    <!-- 프로필 백업 JSON 내보내기는 cacheDir/backups/ 아래에 저장된다 -->
+    <cache-path name="backups" path="backups/" />
 </paths>
