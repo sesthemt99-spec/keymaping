@@ -80,7 +80,7 @@ class MapperService : Service(), Bridge.L {
         store = Store(this)
         wm = getSystemService(WindowManager::class.java)
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH, "패드매퍼", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH, "키싱크", NotificationManager.IMPORTANCE_LOW))
         val n = notification()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
@@ -374,7 +374,7 @@ class MapperService : Service(), Bridge.L {
         val prName = try { currentProfile().name } catch (_: Throwable) { "" }
         return Notification.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("패드매퍼 · $status")
+            .setContentTitle("키싱크 · $status")
             .setContentText("프로필: $prName")
             .setContentIntent(open)
             .setOngoing(true)

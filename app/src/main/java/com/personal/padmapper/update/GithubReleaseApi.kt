@@ -11,7 +11,7 @@ import java.net.UnknownHostException
  *  실제 네트워크 호출 자체는 단위 테스트 대상이 아니다.)
  */
 object GithubReleaseApi {
-    private const val USER_AGENT = "PadMapper-UpdateChecker"
+    private const val USER_AGENT = "KeySync-UpdateChecker"
 
     fun latestReleaseUrl(owner: String, repo: String): String =
         "https://api.github.com/repos/$owner/$repo/releases/latest"

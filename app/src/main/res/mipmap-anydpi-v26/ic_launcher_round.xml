@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    키싱크(KeySync) 런처 아이콘(API 26+ 어댑티브 아이콘).
+    foreground는 첨부받은 키캡 'K' PNG 이미지를 72/108 안전 영역에 맞춰
+    인셋한 밀도별 비트맵(mipmap-*dpi/ic_launcher_foreground.png)을 그대로 쓰고,
+    background는 그 이미지의 바깥 여백 색을 추출한 단색이다.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

@@ -12,7 +12,7 @@ class ReleaseInfoTest {
     private val sampleJson = """
         {
           "tag_name": "v1.8.0",
-          "name": "PadMapper v1.8.0",
+          "name": "KeySync v1.8.0",
           "body": "자동 업데이트 기능을 추가했어요.\n\nSHA-256: ${"a".repeat(64)}",
           "html_url": "https://github.com/sesthemt99-spec/keymaping/releases/tag/v1.8.0",
           "assets": [
@@ -34,7 +34,7 @@ class ReleaseInfoTest {
         val r = ReleaseInfo.fromJson(sampleJson)
         assertEquals("v1.8.0", r.tagName)
         assertEquals("1.8.0", r.versionName)
-        assertEquals("PadMapper v1.8.0", r.name)
+        assertEquals("KeySync v1.8.0", r.name)
         assertTrue(r.body.contains("자동 업데이트"))
         assertEquals(2, r.assets.size)
     }
