@@ -18,6 +18,7 @@ import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Layout
 import com.personal.padmapper.model.Presets
 import com.personal.padmapper.model.Profile
+import com.personal.padmapper.model.ScreenCalibration
 import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
@@ -180,15 +181,36 @@ object ConfigBuilder {
             .put("controls", cs).toString()
     }
 
-    /** 화면 모드별 배치. 처음 보는 모드면 기존 배치를 복사해서 저장한다. */
+    /**
+     * 화면 모드별 배치. 처음 보는 모드면 기존 배치를 복사해서 저장하되, 화면 크기/비율이 다르면
+     * [ScreenCalibration] 으로 좌표를 자동 보정한다. 이미 이 화면 모드용 배치가 있으면(사용자가
+     * 직접 조정했든, 예전에 자동으로 만들어졌든) 좌표는 절대 건드리지 않고 그대로 존중한다 —
+     * 기준 화면 정보가 아직 없을 때만 지금 화면을 기준으로 메타데이터를 채워 넣는다.
+     */
     fun layoutFor(store: Store, pr: Profile, scr: Screen.Info): Layout {
-        if (!pr.layouts.containsKey(scr.sig)) {
-            val base = pr.layouts["*"]
-            if (base != null) { pr.layouts.remove("*"); pr.layouts[scr.sig] = base }
-            else pr.layoutFor(scr.sig)
-            store.saveProfile(pr)
+        val existing = pr.layouts[scr.sig]
+        if (existing != null) {
+            if (existing.refW <= 0 || existing.refH <= 0) {
+                existing.refW = scr.w; existing.refH = scr.h
+                store.saveProfile(pr)
+            }
+            return existing
         }
-        return pr.layouts[scr.sig]!!
+
+        val cur = ScreenCalibration.ScreenSize(scr.w, scr.h)
+        val wildcard = pr.layouts["*"]
+        val source = wildcard ?: pr.layouts.values.firstOrNull()
+
+        val created = if (source != null) {
+            val ref = if (source.refW > 0 && source.refH > 0) ScreenCalibration.ScreenSize(source.refW, source.refH) else null
+            ScreenCalibration.calibrateLayout(source, ref, cur)
+        } else Layout()
+        created.refW = scr.w; created.refH = scr.h
+
+        if (wildcard != null) pr.layouts.remove("*")
+        pr.layouts[scr.sig] = created
+        store.saveProfile(pr)
+        return created
     }
 }
 
