@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    키싱크(KeySync) 런처 아이콘 전경 — 기계식 키캡 윤곽선 + 중앙의 네온 시안/민트/블루
+    'K' 모노그램. 108x108 뷰포트 기준, 72x72dp 안전 영역(18~90) 안에 배치했다.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+
+    <!-- 키캡 바깥 윤곽선 -->
+    <path
+        android:pathData="M22,38 a16,16 0,0,1 16,-16 h32 a16,16 0,0,1 16,16 v32 a16,16 0,0,1 -16,16 h-32 a16,16 0,0,1 -16,-16 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#2B3647"
+        android:strokeWidth="3" />
+
+    <!-- 키캡 안쪽(눌리는 면) 베벨 라인 -->
+    <path
+        android:pathData="M30,40 a10,10 0,0,1 10,-10 h28 a10,10 0,0,1 10,10 v28 a10,10 0,0,1 -10,10 h-28 a10,10 0,0,1 -10,-10 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#33404F"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.8" />
+
+    <!-- K 모노그램 — 네온 글로우(바깥, 두껍고 반투명) -->
+    <path
+        android:pathData="M40,34 L40,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="14"
+        android:strokeAlpha="0.30"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M40,54 L70,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#2DD4BF"
+        android:strokeWidth="14"
+        android:strokeAlpha="0.30"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M40,54 L70,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#3B82F6"
+        android:strokeWidth="14"
+        android:strokeAlpha="0.30"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- K 모노그램 — 선명한 코어 라인 -->
+    <path
+        android:pathData="M40,34 L40,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#67E8F9"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M40,54 L70,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M40,54 L70,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#60A5FA"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- 회로 노드 느낌의 작은 원 포인트 -->
+    <path
+        android:pathData="M40,54m-4,0a4,4 0,1,0 8,0a4,4 0,1,0 -8,0"
+        android:fillColor="#0D1117"
+        android:strokeColor="#67E8F9"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M56,44m-2.6,0a2.6,2.6 0,1,0 5.2,0a2.6,2.6 0,1,0 -5.2,0"
+        android:fillColor="#0D1117"
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="1.6" />
+    <path
+        android:pathData="M56,64m-2.6,0a2.6,2.6 0,1,0 5.2,0a2.6,2.6 0,1,0 -5.2,0"
+        android:fillColor="#0D1117"
+        android:strokeColor="#60A5FA"
+        android:strokeWidth="1.6" />
+</vector>

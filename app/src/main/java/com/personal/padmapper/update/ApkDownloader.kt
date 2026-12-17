@@ -11,7 +11,7 @@ import java.net.UnknownHostException
  * 파일 I/O 와 네트워크만 쓰고(java.net/java.io), 안드로이드 API 는 쓰지 않아 순수 JVM 테스트가 가능하다.
  */
 object ApkDownloader {
-    private const val USER_AGENT = "PadMapper-UpdateChecker"
+    private const val USER_AGENT = "KeySync-UpdateChecker"
     const val CONNECT_TIMEOUT_MS = 15_000
     const val READ_TIMEOUT_MS = 15_000
 

@@ -1,9 +1,9 @@
-# 패드매퍼 (PadMapper)
+# 키싱크 (KeySync)
 
 [![Build APK](https://img.shields.io/github/actions/workflow/status/sesthemt99-spec/keymaping/ci.yml?label=Build%20APK)](https://github.com/sesthemt99-spec/keymaping/actions)
 [![release](https://img.shields.io/github/v/release/sesthemt99-spec/keymaping?label=release)](https://github.com/sesthemt99-spec/keymaping/releases/latest)
 
-게임패드·키보드·마우스 입력을 화면 터치로 바꿔주는 개인용 안드로이드 앱이에요. 광고가 없고, 본인 기기에서만 쓰는 용도로 만들었어요.
+게임패드·키보드·마우스 입력을 화면 터치로 완벽하게 동기화하는 개인용 안드로이드 앱이에요. 광고가 없고, 본인 기기에서만 쓰는 용도로 만들었어요.
 
 - **최신 릴리스 (APK 다운로드):** https://github.com/sesthemt99-spec/keymaping/releases/latest
 - **전체 릴리스 목록:** https://github.com/sesthemt99-spec/keymaping/releases
@@ -30,7 +30,7 @@
 ## 설치 및 처음 설정
 1. [최신 릴리스](https://github.com/sesthemt99-spec/keymaping/releases/latest)에서 받은 APK를 태블릿/폰에 설치하세요. "출처를 알 수 없는 앱" 경고는 허용하세요.
 2. Play 스토어에서 Shizuku를 설치하고, 안내에 따라 무선 디버깅으로 시작하세요. 기기를 재부팅할 때마다 다시 시작해야 해요.
-3. 패드매퍼를 열고 Shizuku 권한과 "다른 앱 위에 표시" 권한을 허용한 뒤 매퍼 시작을 누르세요.
+3. 키싱크를 열고 Shizuku 권한과 "다른 앱 위에 표시" 권한을 허용한 뒤 매퍼 시작을 누르세요.
 4. 게임을 켜고 화면에 뜬 동그란 버튼을 길게 누르면 배치 편집기가 열려요. 컨트롤을 게임 버튼 위로 끌어다 놓고 저장하세요.
 5. 떠 있는 버튼을 한 번 누르거나, 단축키(기본: 패드 홈 버튼 / 키보드 F12)를 누르면 매핑이 켜지고 꺼져요.
 6. PC로 화면공유/미러링을 할 때 화면이 멈추면, 단축키(기본: 키보드 F11) 또는 알림의 "오버레이 숨기기" 버튼으로 매핑은 켠 채 떠있는 버튼 자체를 숨길 수 있어요(다시 F11이나 알림으로 되돌려요).
@@ -59,7 +59,7 @@
 - 🎮 입력 테스트: 키보드 키, 마우스 클릭/이동, 패드 버튼을 눌렀을 때 어느 장치에서 들어오는지 실시간으로 보여줘요.
 
 ### K2er에서 가져오기
-- K2er 앱에서 게임별로 프리셋을 적용해 두면, 패드매퍼의 ⇩ K2er에서 가져오기로 버튼 위치·키·스틱·시점·매크로를 그대로 옮길 수 있어요.
+- K2er 앱에서 게임별로 프리셋을 적용해 두면, 키싱크의 ⇩ K2er에서 가져오기로 버튼 위치·키·스틱·시점·매크로를 그대로 옮길 수 있어요.
 - K2er가 태블릿에 저장한 내 설정만 가져와요. K2er 서버의 유료 프리셋 라이브러리는 가져오지 않아요.
 
 ### 내장 게임 프리셋

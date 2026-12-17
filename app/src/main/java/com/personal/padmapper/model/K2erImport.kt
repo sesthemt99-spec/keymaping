@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * K2er (com.k2tap.master) 키매핑 JSON → 패드매퍼 프로필 변환.
+ * K2er (com.k2tap.master) 키매핑 JSON → 키싱크 프로필 변환.
  * K2er 는 Android/data/com.k2tap.master/files/keymaps/<패키지>/user*.json 에 배치를 저장한다.
  * 좌표는 화면 대비 퍼센트(0~100).
  */
@@ -13,7 +13,7 @@ object K2erImport {
 
     class Result(val profile: Profile, val converted: Int, val skipped: List<String>, val aimToggleKeys: Set<Int>)
 
-    /** 안드로이드 KeyEvent 이름 → 리눅스 키 코드(패드매퍼 키 ID) */
+    /** 안드로이드 KeyEvent 이름 → 리눅스 키 코드(키싱크 키 ID) */
     private val keyMap: Map<String, Int> by lazy {
         val m = HashMap<String, Int>()
         val letters = mapOf(
@@ -71,7 +71,7 @@ object K2erImport {
             (p.optDouble("y", 50.0) / 100.0).toFloat().coerceIn(0f, 1f)
     }
 
-    /** K2er 반경 값 → 패드매퍼 크기(화면 짧은 변 대비 비율) */
+    /** K2er 반경 값 → 키싱크 크기(화면 짧은 변 대비 비율) */
     private fun radius(v: Double, def: Float): Float =
         if (v <= 0.0) def else (v / 250.0).toFloat().coerceIn(0.03f, 0.45f)
 

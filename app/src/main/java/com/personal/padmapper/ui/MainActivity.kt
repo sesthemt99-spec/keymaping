@@ -90,7 +90,7 @@ class MainActivity : Activity(), Bridge.L {
 
     private fun render() {
         root.removeAllViews()
-        root.addView(Ui.text(this, "패드매퍼", 26f, true))
+        root.addView(Ui.text(this, "키싱크 (KeySync)", 26f, true))
         line("게임패드 · 키보드 · 마우스를 화면 터치로 바꿔주는 개인용 앱 (광고 없음)", 13f)
 
         // 1. 준비
@@ -385,7 +385,7 @@ class MainActivity : Activity(), Bridge.L {
         val found = ProfileBackup.parse(json)
         if (found.isNullOrEmpty()) {
             Ui.show(AlertDialog.Builder(this).setTitle("백업 가져오기")
-                .setMessage("이 파일에서 프로필을 찾지 못했어요. 패드매퍼에서 내보낸 백업 JSON 파일이 맞는지 확인해 주세요.")
+                .setMessage("이 파일에서 프로필을 찾지 못했어요. 키싱크에서 내보낸 백업 JSON 파일이 맞는지 확인해 주세요.")
                 .setPositiveButton("확인", null), false)
             return
         }
@@ -435,7 +435,7 @@ class MainActivity : Activity(), Bridge.L {
         }
     }
 
-    /** K2er 에 저장된 게임별 키매핑을 패드매퍼 프로필로 가져온다 */
+    /** K2er 에 저장된 게임별 키매핑을 키싱크 프로필로 가져온다 */
     private fun importK2er() {
         if (Bridge.service == null) { toast("먼저 '매퍼 시작'을 눌러 주세요 (Shizuku 필요)"); return }
         val bundle = Bridge.readK2er()

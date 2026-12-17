@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    키싱크(KeySync) 테마 아이콘용 단색(monochrome) 버전 (Android 13+).
+    시스템이 이 드로어블 전체를 한 가지 색으로 다시 칠하므로, 색상 값 자체는
+    의미가 없고 실루엣(키캡 윤곽 + K 모노그램)만 살아있으면 된다.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+
+    <path
+        android:pathData="M22,38 a16,16 0,0,1 16,-16 h32 a16,16 0,0,1 16,16 v32 a16,16 0,0,1 -16,16 h-32 a16,16 0,0,1 -16,-16 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" />
+
+    <path
+        android:pathData="M40,34 L40,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M40,54 L70,34"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M40,54 L70,74"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <path
+        android:pathData="M40,54m-4,0a4,4 0,1,0 8,0a4,4 0,1,0 -8,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M56,44m-2.6,0a2.6,2.6 0,1,0 5.2,0a2.6,2.6 0,1,0 -5.2,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6" />
+    <path
+        android:pathData="M56,64m-2.6,0a2.6,2.6 0,1,0 5.2,0a2.6,2.6 0,1,0 -5.2,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6" />
+</vector>

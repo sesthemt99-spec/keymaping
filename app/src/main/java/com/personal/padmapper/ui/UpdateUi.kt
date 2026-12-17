@@ -105,7 +105,7 @@ object UpdateUi {
         if (!UpdateInstaller.canInstallUnknownApps(act)) {
             Ui.show(
                 AlertDialog.Builder(act).setTitle("설치 권한 필요")
-                    .setMessage("'출처를 알 수 없는 앱 설치' 권한이 필요해요. 설정에서 패드매퍼를 허용해 주세요.")
+                    .setMessage("'출처를 알 수 없는 앱 설치' 권한이 필요해요. 설정에서 키싱크를 허용해 주세요.")
                     .setPositiveButton("설정 열기") { _, _ -> UpdateInstaller.openUnknownAppsSettings(act) }
                     .setNegativeButton("취소", null),
                 false
