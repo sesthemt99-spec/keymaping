@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -32,6 +33,10 @@ class MainActivity : Activity(), Bridge.L {
 
     private val permListener = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { render() } }
     private val binderListener = Shizuku.OnBinderReceivedListener { runOnUiThread { render() } }
+
+    // 길이가 긴 섹션은 기본 접어 두고, 펼침 상태는 render() 를 다시 호출해도 유지한다.
+    private var shortcutsExpanded = false
+    private var howtoExpanded = false
 
     companion object { private const val REQ_IMPORT_BACKUP = 41 }
 
@@ -88,13 +93,36 @@ class MainActivity : Activity(), Bridge.L {
         root.addView(r)
     }
 
+    /** 섹션 사이에 넣는 얇은 구분선 (라이트/다크 테마 모두에서 은은하게 보이도록 반투명 회색) */
+    private fun divider() {
+        root.addView(View(this).apply {
+            setBackgroundColor(0x33888888)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
+                topMargin = dp(8); bottomMargin = dp(8)
+            }
+        })
+    }
+
+    /**
+     * 접고 펼 수 있는 섹션 제목. 누르면 expanded 상태를 뒤집고 다시 그린다.
+     * 내용(body)은 펼쳐져 있을 때만 그린다 — 기본 접힘으로 메인 화면 세로 길이를 줄인다.
+     */
+    private fun accordion(t: String, expanded: Boolean, size: Float = 19f, onToggle: () -> Unit, body: () -> Unit) {
+        val arrow = if (expanded) "▾" else "▸"
+        root.addView(Ui.text(this, "$arrow $t" + if (!expanded) "  (눌러서 펼치기)" else "", size, true).apply {
+            setPadding(0, dp(18), 0, dp(4))
+            setOnClickListener { onToggle() }
+        })
+        if (expanded) body()
+    }
+
     private fun render() {
         root.removeAllViews()
         root.addView(Ui.text(this, "키싱크 (KeySync)", 26f, true))
         line("게임패드 · 키보드 · 마우스를 화면 터치로 바꿔주는 개인용 앱 (광고 없음)", 13f)
 
-        // 1. 준비
-        section("1. 준비")
+        // 1. 준비 및 실행 — 권한 상태, 매퍼 시작/종료, 화면 모드·장치, 입력 테스트, 터치 대상 화면
+        section("1. 준비 및 실행")
         val shizukuRunning = Bridge.shizukuRunning()
         val shizukuOk = Bridge.shizukuGranted()
         val overlayOk = Settings.canDrawOverlays(this)
@@ -120,8 +148,6 @@ class MainActivity : Activity(), Bridge.L {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         })
 
-        // 2. 실행
-        section("2. 실행")
         val status = when {
             !MapperService.running -> "중지됨"
             Bridge.service == null -> "실행 중 · Shizuku 연결 대기"
@@ -152,8 +178,10 @@ class MainActivity : Activity(), Bridge.L {
             }, false)
         })
 
-        // 3. 프로필
-        section("3. 프로필 (게임별 배치)")
+        divider()
+
+        // 2. 프로필 및 백업 — 빠른 전환, 프로필 목록·생성·가져오기, JSON 백업
+        section("2. 프로필 및 백업")
         val list = store.profiles()
         val activeId = store.active().id
         if (list.size > 1) {
@@ -184,42 +212,48 @@ class MainActivity : Activity(), Bridge.L {
         row("⇪ 백업 내보내기 (JSON)" to { exportBackup() }, "⇩ 백업 가져오기 (JSON)" to { pickImportBackup() })
         line("백업은 모든 프로필(배치·매크로 포함)을 JSON 파일 하나로 내보내요. 기기를 바꾸거나 실수로 지웠을 때 복구할 수 있어요.", 13f)
 
-        // 4. 단축키
-        section("4. 단축키")
-        line("매핑 켜기/끄기: " + store.toggleKeys.joinToString(", ") { Keys.name(it) })
-        row("키 추가" to { Ui.learnKey(this, false) { k -> store.toggleKeys = (store.toggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-            "초기화" to { store.toggleKeys = intArrayOf(316, 88); reloadService(); render() })
-        line("마우스 조준 ↔ 커서 전환: " + store.aimToggleKeys.joinToString(", ") { Keys.name(it) })
-        row("키 추가" to { Ui.learnKey(this, false) { k -> store.aimToggleKeys = (store.aimToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-            "초기화" to { store.aimToggleKeys = intArrayOf(41); reloadService(); render() })
-        line("오버레이(떠있는 버튼/배치 표시) 숨기기↔보이기: " + store.overlayToggleKeys.joinToString(", ") { Keys.name(it) })
-        row("키 추가" to { Ui.learnKey(this, false) { k -> store.overlayToggleKeys = (store.overlayToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-            "초기화" to { store.overlayToggleKeys = intArrayOf(87); reloadService(); render() })
-        line("매핑은 켠 채로 오버레이 창만 잠깐 숨기고 싶을 때 써요. PC 화면공유·미러링 중 일부 온라인 게임이 오버레이 존재 자체에 반응해 화면이 멈추는 경우에 유용해요. 알림의 '오버레이 숨기기/보이기' 버튼으로도 똑같이 할 수 있어요.", 13f)
+        divider()
 
-        // 5. 업데이트
-        section("업데이트")
+        // 3. 단축키 — 길이가 길어서 기본 접힘, 눌러서 펼침
+        accordion("3. 단축키", shortcutsExpanded, onToggle = { shortcutsExpanded = !shortcutsExpanded; render() }) {
+            line("매핑 켜기/끄기: " + store.toggleKeys.joinToString(", ") { Keys.name(it) })
+            row("키 추가" to { Ui.learnKey(this, false) { k -> store.toggleKeys = (store.toggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
+                "초기화" to { store.toggleKeys = intArrayOf(316, 88); reloadService(); render() })
+            line("마우스 조준 ↔ 커서 전환: " + store.aimToggleKeys.joinToString(", ") { Keys.name(it) })
+            row("키 추가" to { Ui.learnKey(this, false) { k -> store.aimToggleKeys = (store.aimToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
+                "초기화" to { store.aimToggleKeys = intArrayOf(41); reloadService(); render() })
+            line("오버레이(떠있는 버튼/배치 표시) 숨기기↔보이기: " + store.overlayToggleKeys.joinToString(", ") { Keys.name(it) })
+            row("키 추가" to { Ui.learnKey(this, false) { k -> store.overlayToggleKeys = (store.overlayToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
+                "초기화" to { store.overlayToggleKeys = intArrayOf(87); reloadService(); render() })
+            line("매핑은 켠 채로 오버레이 창만 잠깐 숨기고 싶을 때 써요. PC 화면공유·미러링 중 일부 온라인 게임이 오버레이 존재 자체에 반응해 화면이 멈추는 경우에 유용해요. 알림의 '오버레이 숨기기/보이기' 버튼으로도 똑같이 할 수 있어요.", 13f)
+        }
+
+        divider()
+
+        // 4. 업데이트 및 사용 방법 — 버전/확인 정보는 바로 보이고, 긴 사용 방법만 기본 접힘
+        section("4. 업데이트 및 사용 방법")
         line("현재 버전: ${com.personal.padmapper.BuildConfig.VERSION_NAME} · 마지막 확인: ${UpdateUi.lastCheckedLabel(store)}")
         row("지금 업데이트 확인" to { UpdateUi.checkManually(this, store) { render() } })
         line("앱 시작 시 자동으로 업데이트 확인: " + if (store.autoUpdateCheck) "켜짐" else "꺼짐", 14f)
         row((if (store.autoUpdateCheck) "자동 확인 끄기" else "자동 확인 켜기") to {
             store.autoUpdateCheck = !store.autoUpdateCheck; render()
         })
+        accordion("사용 방법", howtoExpanded, size = 16f, onToggle = { howtoExpanded = !howtoExpanded; render() }) {
+            line(
+                "① Shizuku 앱을 설치하고 '무선 디버깅'으로 시작하세요 (재부팅 후마다 한 번).\n" +
+                "② 이 앱에 Shizuku 권한과 '다른 앱 위에 표시' 권한을 주세요.\n" +
+                "③ '매퍼 시작'을 누르면 화면에 동그란 버튼이 떠요.\n" +
+                "④ 게임을 켜고 떠있는 버튼을 길게 누르면 배치 편집기가 열려요. 게임 화면의 버튼 위로 컨트롤을 끌어다 놓고 저장하세요.\n" +
+                "⑤ 떠있는 버튼을 한 번 누르거나 단축키(기본: 패드 홈 버튼 / F12)로 매핑을 켜고 끄세요.\n" +
+                "⑥ 마우스 조준을 쓰는 프로필에서는 ` 키로 마우스 조준과 커서를 오갈 수 있어요.\n" +
+                "⑦ PC 화면공유·미러링 중 화면이 멈추면, 단축키(기본: F11) 또는 알림의 '오버레이 숨기기'로 매핑은 켠 채 오버레이 창만 숨겨보세요.\n\n" +
+                "• 매핑이 켜져 있는 동안 게임패드는 이 앱이 독점해요. 게임은 터치만 받아요.\n" +
+                "• 화면을 직접 터치하면서 동시에 매핑을 쓰면 일부 기기에서 터치가 끊길 수 있어요.", 14f
+            )
+        }
 
-        // 6. 도움말
-        section("사용 방법")
-        line(
-            "① Shizuku 앱을 설치하고 '무선 디버깅'으로 시작하세요 (재부팅 후마다 한 번).\n" +
-            "② 이 앱에 Shizuku 권한과 '다른 앱 위에 표시' 권한을 주세요.\n" +
-            "③ '매퍼 시작'을 누르면 화면에 동그란 버튼이 떠요.\n" +
-            "④ 게임을 켜고 떠있는 버튼을 길게 누르면 배치 편집기가 열려요. 게임 화면의 버튼 위로 컨트롤을 끌어다 놓고 저장하세요.\n" +
-            "⑤ 떠있는 버튼을 한 번 누르거나 단축키(기본: 패드 홈 버튼 / F12)로 매핑을 켜고 끄세요.\n" +
-            "⑥ 마우스 조준을 쓰는 프로필에서는 ` 키로 마우스 조준과 커서를 오갈 수 있어요.\n" +
-            "⑦ PC 화면공유·미러링 중 화면이 멈추면, 단축키(기본: F11) 또는 알림의 '오버레이 숨기기'로 매핑은 켠 채 오버레이 창만 숨겨보세요.\n\n" +
-            "• 매핑이 켜져 있는 동안 게임패드는 이 앱이 독점해요. 게임은 터치만 받아요.\n" +
-            "• 화면을 직접 터치하면서 동시에 매핑을 쓰면 일부 기기에서 터치가 끊길 수 있어요.", 14f
-        )
         if (Bridge.logs.isNotEmpty()) {
+            divider()
             section("최근 기록")
             line(Bridge.logs.takeLast(6).joinToString("\n"), 12f)
         }
