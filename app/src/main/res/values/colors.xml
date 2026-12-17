@@ -1,0 +1,5 @@
+<resources>
+    <!-- 키싱크(KeySync) 런처 아이콘 배경색 — ic_launcher_foreground.png 바깥 여백을
+         채우는 단색으로, 첨부 키캡 이미지의 바깥 여백 색을 그대로 추출한 값. -->
+    <color name="ic_launcher_background">#252B32</color>
+</resources>
