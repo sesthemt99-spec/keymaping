@@ -94,7 +94,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`). 일부는 실제 태블릿/‎K2er에서 받은 데이터를 `app/src/test/resources/`에 넣어두고 그걸로 검증해요.
 
-`app/keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
+프로젝트 루트의 `keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`, 없으면 `keytool`로 직접 만들어도 돼요)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
 
 ## GitHub Actions 자동화
 

@@ -55,8 +55,22 @@ jobs:
 
       - name: 디버그 키스토어 준비
         # assembleRelease 는 CI Secrets 가 없으면 ~/.android/debug.keystore 로 자동 대체 서명한다.
-        # AGP 는 기본 "debug" 변형을 한 번 빌드해야 그 키스토어를 생성해 주므로 먼저 한 번 돌려 둔다.
-        run: ./gradlew assembleDebug --no-daemon
+        # AGP의 자동 생성(assembleDebug 선행 실행)에 맡겼더니 호스티드 러너에서는 실제로
+        # 파일이 만들어지지 않는 경우가 있어("Keystore file '.../debug.keystore' not found"),
+        # 표준 디버그 키 자격 증명으로 직접, 결정적으로 만들어 둔다.
+        run: |
+          set -euo pipefail
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$(dirname "$KS")"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -la "$KS"
 
       - name: APK 빌드 검증 (release)
         run: ./gradlew assembleRelease --no-daemon
