@@ -33,6 +33,10 @@ class EngineConfig(json: String) {
     var deadzone = 0.15f
     var toggleKeys = intArrayOf(316, 88)
     var aimToggleKeys = intArrayOf(41)
+    /** 매핑 ON/OFF 와 별개로, 오버레이(떠있는 버튼/배치 표시) 자체를 숨기고 다시 보이는 단축키.
+     *  PC 화면공유·미러링 중에 안티치트가 오버레이 창 존재 자체에 반응하는 게임에서, 매핑은 꺼지
+     *  않은 채로 오버레이 창만 잠깐 치웠다가 되돌리고 싶을 때 쓴다. 기본값은 F11 */
+    var overlayToggleKeys = intArrayOf(87)
     var usesKeyboard = false
     var usesMouse = false
     var screenH = 1080f
@@ -48,6 +52,7 @@ class EngineConfig(json: String) {
             o.optJSONArray("forcePads")?.let { a -> forcePads = (0 until a.length()).map { a.getString(it) }.toSet() }
             o.optJSONArray("toggleKeys")?.let { a -> toggleKeys = IntArray(a.length()) { a.getInt(it) } }
             o.optJSONArray("aimToggleKeys")?.let { a -> aimToggleKeys = IntArray(a.length()) { a.getInt(it) } }
+            o.optJSONArray("overlayToggleKeys")?.let { a -> overlayToggleKeys = IntArray(a.length()) { a.getInt(it) } }
             val cs = o.optJSONArray("controls")
             if (cs != null) for (i in 0 until cs.length()) {
                 val c = cs.getJSONObject(i)
@@ -85,6 +90,7 @@ class MapperEngine(
     private val onLearn: (Int) -> Unit,
     private val onEnabled: (Boolean) -> Unit,
     private val onForeground: (String) -> Unit,
+    private val onOverlayToggle: () -> Unit,
     private val log: (String) -> Unit
 ) {
     private val q = LinkedBlockingQueue<Any>()
@@ -289,6 +295,8 @@ class MapperEngine(
         }
 
         if (down && k in cfg.toggleKeys) { setEnabledInternal(!enabled); return }
+        // 매핑 ON/OFF 와 무관하게 항상 동작 — 매핑은 켠 채로 오버레이 창만 숨기고 싶을 수 있어서
+        if (down && k in cfg.overlayToggleKeys) { onOverlayToggle(); return }
         if (!enabled) return
         if (down && k in cfg.aimToggleKeys && cfg.usesMouse) {
             mouseAim = !mouseAim

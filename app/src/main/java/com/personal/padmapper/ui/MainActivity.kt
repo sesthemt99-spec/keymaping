@@ -192,6 +192,10 @@ class MainActivity : Activity(), Bridge.L {
         line("마우스 조준 ↔ 커서 전환: " + store.aimToggleKeys.joinToString(", ") { Keys.name(it) })
         row("키 추가" to { Ui.learnKey(this, false) { k -> store.aimToggleKeys = (store.aimToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
             "초기화" to { store.aimToggleKeys = intArrayOf(41); reloadService(); render() })
+        line("오버레이(떠있는 버튼/배치 표시) 숨기기↔보이기: " + store.overlayToggleKeys.joinToString(", ") { Keys.name(it) })
+        row("키 추가" to { Ui.learnKey(this, false) { k -> store.overlayToggleKeys = (store.overlayToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
+            "초기화" to { store.overlayToggleKeys = intArrayOf(87); reloadService(); render() })
+        line("매핑은 켠 채로 오버레이 창만 잠깐 숨기고 싶을 때 써요. PC 화면공유·미러링 중 일부 온라인 게임이 오버레이 존재 자체에 반응해 화면이 멈추는 경우에 유용해요. 알림의 '오버레이 숨기기/보이기' 버튼으로도 똑같이 할 수 있어요.", 13f)
 
         // 5. 업데이트
         section("업데이트")
@@ -210,7 +214,8 @@ class MainActivity : Activity(), Bridge.L {
             "③ '매퍼 시작'을 누르면 화면에 동그란 버튼이 떠요.\n" +
             "④ 게임을 켜고 떠있는 버튼을 길게 누르면 배치 편집기가 열려요. 게임 화면의 버튼 위로 컨트롤을 끌어다 놓고 저장하세요.\n" +
             "⑤ 떠있는 버튼을 한 번 누르거나 단축키(기본: 패드 홈 버튼 / F12)로 매핑을 켜고 끄세요.\n" +
-            "⑥ 마우스 조준을 쓰는 프로필에서는 ` 키로 마우스 조준과 커서를 오갈 수 있어요.\n\n" +
+            "⑥ 마우스 조준을 쓰는 프로필에서는 ` 키로 마우스 조준과 커서를 오갈 수 있어요.\n" +
+            "⑦ PC 화면공유·미러링 중 화면이 멈추면, 단축키(기본: F11) 또는 알림의 '오버레이 숨기기'로 매핑은 켠 채 오버레이 창만 숨겨보세요.\n\n" +
             "• 매핑이 켜져 있는 동안 게임패드는 이 앱이 독점해요. 게임은 터치만 받아요.\n" +
             "• 화면을 직접 터치하면서 동시에 매핑을 쓰면 일부 기기에서 터치가 끊길 수 있어요.", 14f
         )

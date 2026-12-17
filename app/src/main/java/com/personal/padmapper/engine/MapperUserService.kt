@@ -26,6 +26,7 @@ class MapperUserService : IMapperService.Stub {
             onLearn = { k -> try { listener?.onLearn(k) } catch (_: Throwable) { } },
             onEnabled = { on -> try { listener?.onEnabledChanged(on) } catch (_: Throwable) { } },
             onForeground = { p -> try { listener?.onForegroundApp(p) } catch (_: Throwable) { } },
+            onOverlayToggle = { try { listener?.onOverlayToggleRequested() } catch (_: Throwable) { } },
             log = { m -> Log.i("PadMapper", m); try { listener?.onLog(m) } catch (_: Throwable) { } }
         )
     }

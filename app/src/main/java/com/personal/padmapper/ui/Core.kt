@@ -75,6 +75,11 @@ class Store(ctx: Context) {
         get() = ints("aimToggleKeys", intArrayOf(41))
         set(v) = putInts("aimToggleKeys", v)
 
+    /** 매핑 ON/OFF 와 별개로 오버레이(떠있는 버튼/배치 표시) 자체를 숨기고 다시 보이는 단축키. 기본값 F11 */
+    var overlayToggleKeys: IntArray
+        get() = ints("overlayToggleKeys", intArrayOf(87))
+        set(v) = putInts("overlayToggleKeys", v)
+
     var bubbleX: Int
         get() = p.getInt("bx", 40)
         set(v) { p.edit().putInt("bx", v).apply() }
@@ -170,6 +175,7 @@ object ConfigBuilder {
             .put("w", scr.w).put("h", scr.h).put("display", scr.displayId).put("deadzone", pr.deadzone.toDouble())
             .put("toggleKeys", JSONArray(store.toggleKeys.toList()))
             .put("aimToggleKeys", JSONArray(store.aimToggleKeys.toList()))
+            .put("overlayToggleKeys", JSONArray(store.overlayToggleKeys.toList()))
             .put("forcePads", JSONArray(store.forcePads.toList()))
             .put("controls", cs).toString()
     }
@@ -195,6 +201,8 @@ object Bridge {
         fun onEnabled(on: Boolean) {}
         fun onForeground(pkg: String) {}
         fun onLog(msg: String) {}
+        /** 오버레이 숨기기/보이기 단축키(기본 F11)가 눌렸을 때 */
+        fun onOverlayToggleRequested() {}
     }
 
     @Volatile var service: IMapperService? = null; private set
@@ -210,6 +218,7 @@ object Bridge {
         override fun onLearn(key: Int) { main.post { listeners.forEach { it.onLearn(key) } } }
         override fun onEnabledChanged(on: Boolean) { main.post { enabled = on; listeners.forEach { it.onEnabled(on) } } }
         override fun onForegroundApp(pkg: String?) { main.post { listeners.forEach { it.onForeground(pkg ?: "") } } }
+        override fun onOverlayToggleRequested() { main.post { listeners.forEach { it.onOverlayToggleRequested() } } }
         override fun onLog(msg: String?) {
             main.post {
                 logs += msg ?: ""; while (logs.size > 30) logs.removeAt(0)

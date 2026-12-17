@@ -29,6 +29,7 @@
 3. 패드매퍼를 열고 Shizuku 권한과 "다른 앱 위에 표시" 권한을 허용한 뒤 **매퍼 시작**을 누르세요.
 4. 게임을 켜고 화면에 뜬 동그란 버튼을 **길게 누르면** 배치 편집기가 열려요. 컨트롤을 게임 버튼 위로 끌어다 놓고 저장하세요.
 5. 떠 있는 버튼을 한 번 누르거나, 단축키(기본: 패드 홈 버튼 / 키보드 F12)를 누르면 매핑이 켜지고 꺼져요.
+6. PC로 화면공유/미러링을 할 때 화면이 멈추면, 단축키(기본: 키보드 **F11**) 또는 알림의 "오버레이 숨기기" 버튼으로 매핑은 켠 채 떠있는 버튼 자체를 숨길 수 있어요(다시 F11이나 알림으로 되돌려요).
 
 ## 사용법
 
@@ -91,7 +92,7 @@
 - 매핑이 켜져 있는 동안 이 앱이 게임패드(그리고 필요시 키보드/마우스)를 독점해요. 게임은 터치 입력만 받아요.
 - 화면을 직접 터치하면서 매핑을 같이 쓰면 일부 기기에서 터치가 끊길 수 있어요.
 - 온라인 게임 중 일부는 입력 변환 앱을 제재할 수 있으니 주의하세요.
-- **PC 화면공유/미러링과 함께 쓸 때**: 이 앱은 `FLAG_SECURE`(화면 보호)를 어디에도 쓰지 않고, 매핑이 꺼져 있을 때는 작은 떠있는 버튼(48dp) 말고 화면을 덮는 오버레이가 없어요. "플레이 중 배치 표시(HUD)"를 켠 채 매핑을 켜면 실제 컨트롤이 있는 영역만큼만 오버레이가 뜨도록(화면 전체를 덮지 않도록) 만들었어요. 다만 일부 안티치트가 있는 온라인 게임(원스휴먼 등)은 떠있는 버튼 자체를 감지해서 자기 화면을 보호 모드로 바꿔 화면공유가 멈추는 경우가 있을 수 있어요 — 그럴 땐 매핑/앱을 끄면 바로 정상으로 돌아와요.
+- **PC 화면공유/미러링과 함께 쓸 때**: 이 앱은 `FLAG_SECURE`(화면 보호)를 어디에도 쓰지 않고, "플레이 중 배치 표시(HUD)"를 켠 채 매핑을 켜도 실제 컨트롤이 있는 영역만큼만 오버레이가 뜨도록(화면 전체를 덮지 않도록) 만들었어요. 다만 일부 안티치트가 있는 온라인 게임(원스휴먼 등)은 매핑이 꺼져 있어도 항상 떠 있는 작은 버튼(48dp) 자체를 감지해서 자기 화면을 보호 모드로 바꿔 화면공유가 멈추는 경우가 있어요 — 이럴 때는 단축키(기본 **F11**, 설정에서 변경 가능) 또는 알림의 "오버레이 숨기기" 버튼으로 매핑은 그대로 켠 채 떠있는 버튼 창만 숨길 수 있어요. 숨긴 뒤 다시 같은 단축키나 알림 버튼을 누르면 되돌아와요.
 - **자동 업데이트는 서명 키가 같을 때만 "자리에서 바로 설치"가 돼요.** 릴리스 Secrets(`SIGNING_KEY_STORE_BASE64` 등)를 등록해 항상 같은 키로 서명하면 문제없이 업데이트돼요. Secrets 없이 디버그 키로 대체 서명된 빌드를 썼다가 나중에 실제 키로 바꾸면(또는 그 반대), 안드로이드가 "서명이 다른 앱"으로 보고 설치를 거부해요 — 이 경우 기존 앱을 지우고 새로 설치해야 하고, 프로필 등 앱 데이터는 삭제돼요(기기 백업을 해뒀다면 복원 가능).
 
 ## 모듈 구조
@@ -123,7 +124,7 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleRelease        # 릴리스 APK 빌드
 ```
 
-단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`, 자동 업데이트의 `VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`, 내장 프리셋/백업의 `GamePresetsTest`/`ProfileBackupTest`, 그리고 HUD 오버레이 창 크기 계산의 `LayoutBoundsTest`). 일부는 실제 태블릿/K2er에서 받은 데이터나 실제 GitHub Releases API 응답 형식을 `app/src/test/resources/`나 테스트 코드 안에 샘플로 넣어두고 그걸로 검증해요.
+단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`, 자동 업데이트의 `VersionCompareTest`/`ReleaseInfoTest`/`ChecksumVerifierTest`/`UpdateStateTest`/`ApkDownloaderTest`, 내장 프리셋/백업의 `GamePresetsTest`/`ProfileBackupTest`, HUD 오버레이 창 크기 계산의 `LayoutBoundsTest`, 그리고 오버레이 숨기기 단축키 설정 파싱의 `EngineConfigTest`). 일부는 실제 태블릿/K2er에서 받은 데이터나 실제 GitHub Releases API 응답 형식을 `app/src/test/resources/`나 테스트 코드 안에 샘플로 넣어두고 그걸로 검증해요.
 
 프로젝트 루트의 `keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`, 없으면 `keytool`로 직접 만들어도 돼요)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
 
