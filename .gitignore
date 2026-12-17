@@ -1,7 +1,30 @@
+# 빌드 산출물
 build/
+*/build/
 .gradle/
 .kotlin/
+.cxx/
+
+# 로컬 환경 설정 (머신별 SDK 경로 등 — 민감/로컬 전용)
 local.properties
+
+# 서명 키/비밀 정보 — 절대 커밋하지 않는다
 keystore/
+*.jks
+*.keystore
+*.pepk
+*.p12
+*.pem
+
+# 패키지 산출물 (CI 릴리스 워크플로가 생성 → GitHub Release 로만 배포)
+*.apk
+*.aab
+
+# IDE
 *.iml
 .idea/
+
+# 기타
+.DS_Store
+*.log
+captures/

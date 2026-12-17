@@ -5,7 +5,7 @@
 ## 주요 기능
 
 - 버튼 → 터치, 스틱/WASD → 이동 조이스틱, 오른쪽 스틱/마우스 → 시점 조작
-- 매크로(여러 지점 연속 터치), 장면 전환 키
+- 매크로(여러 지점 연속 터치) — **시퀀스**(한 번 훑기) / **연타**(누르고 있는 동안 반복) / **토글**(다시 누르면 멈춤) 중 선택, 장면 전환 키
 - FPS, MOBA, RPG, 레이싱, 격투 기본 프리셋
 - 게임별 프로필 자동 전환 (게임을 켜면 그 게임 배치로 자동 변경)
 - 레노버 데스크탑 모드 on/off, 허브로 연결한 외부 모니터(HDMI) 자동 대응
@@ -33,7 +33,7 @@
 - **＋버튼**: 탭 한 번으로 누를 버튼
 - **＋이동**: 스틱 또는 WASD로 조작하는 이동 조이스틱
 - **＋시점**: 오른쪽 스틱 또는 마우스로 조작하는 시점(카메라)
-- **＋매크로**: 여러 지점을 순서대로 눌러야 하는 동작(스킬 콤보 등)
+- **＋매크로**: 여러 지점을 순서대로 눌러야 하는 동작(스킬 콤보 등). 실행 방식은 **시퀀스**(누르면 한 번 훑고 끝) / **연타**(누르고 있는 동안 반복, 연사용) / **토글**(한 번 누르면 시작, 다시 누르면 멈춤) 중에서 고를 수 있어요.
 - **＋장면키**: 다른 배치(장면)로 전환하는 버튼
 - 컨트롤을 탭하면 키 지정, 크기, 감도 등을 설정할 수 있어요.
 
@@ -64,14 +64,51 @@
 - 화면을 직접 터치하면서 매핑을 같이 쓰면 일부 기기에서 터치가 끊길 수 있어요.
 - 온라인 게임 중 일부는 입력 변환 앱을 제재할 수 있으니 주의하세요.
 
-## 빌드 방법
+## 모듈 구조
+
+```
+app/src/main/java/com/personal/padmapper/
+├─ engine/   입력 캡처·파싱, 데드존·감도·매크로 엔진, 터치 주입 (안드로이드 비의존 순수 로직은 별도 파일)
+│  ├─ InputDevices.kt / DeviceReader.kt   장치 열거·탐지, /dev/input 직접 읽기
+│  ├─ DeviceParser.kt                     getevent -p 파싱 + 장치 분류 (순수 코틀린)
+│  ├─ AnalogMath.kt                       데드존 / 조준 감도 곡선 / WASD 합산 벡터 (순수 코틀린)
+│  ├─ MacroScheduler.kt                   매크로 시퀀스/연타/토글 상태 머신 (순수 코틀린, 시간 주입형)
+│  ├─ MapperEngine.kt                     위 모듈들을 엮어 이벤트 루프를 돌리는 오케스트레이션
+│  ├─ TouchInjector.kt                    숨은 API로 합성 터치 주입
+│  └─ MapperUserService.kt                Shizuku UserService 진입점 (AIDL 구현체)
+├─ model/    프로필·배치·컨트롤 데이터 모델과 JSON 직렬화, K2er 가져오기, 프리셋
+└─ ui/       메인 화면, 배치 편집기, 플로팅 서비스/오버레이, 화면 정보·설정 저장
+```
+
+`engine` 패키지 안에서도 **"순수 로직"**(DeviceParser/AnalogMath/MacroScheduler — 안드로이드 API 없이 JVM 단위 테스트 가능)과 **"안드로이드 연동"**(DeviceReader/TouchInjector/MapperEngine — 실 기기에서만 검증 가능)을 분리해 뒀어요.
+
+## 개발 환경 / 테스트 / Lint
 
 ```
 export ANDROID_HOME=/path/to/android-sdk
-./gradlew assembleRelease
+
+./gradlew lintRelease           # 정적 분석 (경고만 있으면 통과, 오류는 빌드 실패)
+./gradlew testReleaseUnitTest    # 단위 테스트 (장치 분류, 데드존/감도 곡선, 매크로 상태 머신, 프로필 JSON 왕복, K2er 변환)
+./gradlew assembleRelease        # 릴리스 APK 빌드
 ```
 
-`app/keystore/padmapper.jks`가 없으면 서명이 실패해요. 개인 키스토어를 만들어 `app/build.gradle.kts`의 `signingConfigs`에 맞게 넣어주세요.
+단위 테스트는 실제 기기가 필요 없는 순수 로직만 다뤄요(`DeviceParserTest`, `AnalogMathTest`, `MacroSchedulerTest`, `ModelTest`, `K2erImportTest`). 일부는 실제 태블릿/‎K2er에서 받은 데이터를 `app/src/test/resources/`에 넣어두고 그걸로 검증해요.
+
+`app/keystore/padmapper.jks`가 없으면, 로컬 빌드는 안드로이드 디버그 키스토어(`~/.android/debug.keystore`)로 자동 대체 서명돼요(개발용). 실제 배포용 키스토어를 쓰려면 개인 키스토어를 만들어 그 경로에 넣어주세요. 이 파일과 `*.jks`/`*.apk`/`*.aab`는 `.gitignore`로 제외되어 있어 저장소에는 올라가지 않아요.
+
+## GitHub Actions 자동화
+
+- **CI** (`.github/workflows/ci.yml`): `main`으로의 PR·푸시마다 `lintRelease` → `testReleaseUnitTest` → `assembleRelease`(APK 빌드 검증)를 자동 실행해요. 서명 시크릿이 없어도 디버그 키로 대체 서명되어 항상 빌드가 끝까지 통과해요.
+- **릴리스** (`.github/workflows/release.yml`): PR **제목에 `[release]`가 포함된 채로 `main`에 머지**되면 자동으로
+  1. `CHANGELOG.md`의 최상단 버전(또는 최근 태그 기준 패치 버전 자동 증가)으로 다음 버전을 정하고
+  2. `app/build.gradle.kts`의 `versionCode`/`versionName`을 반영해 서명된 릴리스 APK를 빌드하고 (GitHub Secrets의 키스토어가 있으면 그걸로, 없으면 디버그 서명으로 안전하게 대체)
+  3. `vX.Y.Z` 태그와 GitHub Release를 만들어 APK + SHA-256 체크섬을 첨부해요.
+
+  실제 서명 키로 릴리스하려면 저장소 **Settings → Secrets and variables → Actions**에 다음을 등록하세요 (없으면 디버그 서명으로 대체되어 배포만 안 될 뿐 워크플로 자체는 실패하지 않아요):
+  - `RELEASE_KEYSTORE_BASE64` — 키스토어 파일(.jks)을 `base64`로 인코딩한 값
+  - `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
+
+  **릴리스 절차**: 기능 PR을 평소대로 올리고 머지한 뒤, `CHANGELOG.md`에 다음 버전 항목을 추가하는 PR을 만들면서 **PR 제목에 `[release]`를 포함**시키세요(예: `[release] 1.7.0`). 그 PR이 `main`에 머지되는 순간 위 과정이 자동으로 진행돼요.
 
 ## 패치 노트
 

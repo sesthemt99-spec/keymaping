@@ -25,6 +25,7 @@ import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.MacroModeKind
 import com.personal.padmapper.model.MacroStep
 import com.personal.padmapper.model.Presets
 import com.personal.padmapper.model.Profile
@@ -294,6 +295,19 @@ class EditorOverlay(
             box.addView(Ui.slider(tc, "누르는 시간", 20f, 500f, hold.toFloat(), { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.hold = v.toInt() } })
             box.addView(Ui.slider(tc, "다음 터치까지 간격", 0f, 1000f, delay.toFloat(), { "${it.toInt()}ms" }) { v -> c.steps.forEach { it.delay = v.toInt() } })
             box.addView(Ui.button(tc, "지점 다시 녹화") { dialog?.dismiss(); startRecord(c) })
+
+            box.addView(Ui.text(tc, "실행 방식", bold = true))
+            val modes = listOf(
+                MacroModeKind.SEQUENCE to "시퀀스 (누르면 한 번 훑고 끝)",
+                MacroModeKind.REPEAT to "연타 (누르고 있는 동안 반복)",
+                MacroModeKind.TOGGLE to "토글 (다시 누르면 멈춤)"
+            )
+            val rg = RadioGroup(tc)
+            modes.forEachIndexed { i, (v, n) ->
+                rg.addView(RadioButton(tc).apply { id = 300 + i; text = n; isChecked = c.macroMode == v })
+            }
+            rg.setOnCheckedChangeListener { _, id -> c.macroMode = modes[id - 300].first }
+            box.addView(rg)
         }
 
         // 장면 소속

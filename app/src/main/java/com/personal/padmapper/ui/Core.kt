@@ -152,7 +152,7 @@ object ConfigBuilder {
                     st.put(JSONObject().put("x", (it.x * w).toDouble()).put("y", (it.y * h).toDouble())
                         .put("hold", it.hold).put("delay", it.delay))
                 }
-                o.put("steps", st)
+                o.put("steps", st).put("macroMode", c.macroMode)
             }
             cs.put(o)
         }

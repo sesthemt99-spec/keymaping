@@ -11,16 +11,39 @@ android {
         applicationId = "com.personal.padmapper"
         minSdk = 28
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7.0"
     }
 
+    // 릴리스 서명 키 우선순위:
+    //   1) CI(release 워크플로)가 GitHub Secrets 로 내려준 키스토어 (RELEASE_KEYSTORE_PATH 등 환경변수)
+    //   2) 로컬 개발용 키스토어 (app/keystore/padmapper.jks, git에는 올리지 않음)
+    //   3) 디버그 키스토어 (PR/push CI의 "빌드가 되는지만 확인" 용도 — 서명 비밀이 없어도 항상 빌드는 통과해야 한다)
     signingConfigs {
         create("release") {
-            storeFile = file("../keystore/padmapper.jks")
-            storePassword = "padmapper"
-            keyAlias = "padmapper"
-            keyPassword = "padmapper"
+            val ciKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+            val localKeystore = file("../keystore/padmapper.jks")
+            when {
+                !ciKeystorePath.isNullOrBlank() && file(ciKeystorePath).exists() -> {
+                    storeFile = file(ciKeystorePath)
+                    storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: ""
+                }
+                localKeystore.exists() -> {
+                    storeFile = localKeystore
+                    storePassword = "padmapper"
+                    keyAlias = "padmapper"
+                    keyPassword = "padmapper"
+                }
+                else -> {
+                    val debugKeystore = file(System.getProperty("user.home") + "/.android/debug.keystore")
+                    storeFile = debugKeystore
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
+            }
         }
     }
 

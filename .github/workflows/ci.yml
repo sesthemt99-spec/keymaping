@@ -1,0 +1,68 @@
+name: CI
+
+# PR과 main 푸시마다 lint, 단위 테스트, APK 빌드 검증을 자동으로 돌린다.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint · Unit Test · Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: JDK 17 설정
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK 설정
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle 캐시
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: gradlew 실행 권한 부여
+        run: chmod +x ./gradlew
+
+      - name: Lint (release)
+        run: ./gradlew lintRelease --no-daemon
+
+      - name: 단위 테스트 (release)
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: 디버그 키스토어 준비
+        # assembleRelease 는 CI Secrets 가 없으면 ~/.android/debug.keystore 로 자동 대체 서명한다.
+        # AGP 는 기본 "debug" 변형을 한 번 빌드해야 그 키스토어를 생성해 주므로 먼저 한 번 돌려 둔다.
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: APK 빌드 검증 (release)
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: 테스트 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/reports/tests/testReleaseUnitTest/
+          retention-days: 14
+
+      - name: Lint 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-release.html
+          retention-days: 14

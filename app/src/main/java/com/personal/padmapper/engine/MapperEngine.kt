@@ -11,7 +11,7 @@ import kotlin.math.min
 class EC(
     val type: String, val x: Float, val y: Float, val key: Int, val key2: Int,
     val source: String, val keys: IntArray, val r: Float, val sens: Float,
-    val scene: Int, val target: Int, val steps: List<FloatArray> // [x, y, hold, delay]
+    val scene: Int, val target: Int, val steps: List<MacroStepSpec>, val macroMode: MacroMode
 ) {
     // 실행 상태
     var ptr = -1
@@ -20,6 +20,12 @@ class EC(
     var lastMove = 0L
 
     fun matches(k: Int) = k != 0 && (key == k || key2 == k)
+}
+
+private fun parseMacroMode(s: String): MacroMode = when (s) {
+    "repeat" -> MacroMode.REPEAT
+    "toggle" -> MacroMode.TOGGLE
+    else -> MacroMode.SEQUENCE
 }
 
 class EngineConfig(json: String) {
@@ -48,19 +54,19 @@ class EngineConfig(json: String) {
                 val ka = c.optJSONArray("keys")
                 val keys = if (ka != null && ka.length() == 4) IntArray(4) { ka.getInt(it) } else IntArray(4)
                 val sa = c.optJSONArray("steps")
-                val steps = ArrayList<FloatArray>()
+                val steps = ArrayList<MacroStepSpec>()
                 if (sa != null) for (j in 0 until sa.length()) {
                     val s = sa.getJSONObject(j)
-                    steps += floatArrayOf(
+                    steps += MacroStepSpec(
                         s.optDouble("x").toFloat(), s.optDouble("y").toFloat(),
-                        s.optInt("hold", 50).toFloat(), s.optInt("delay", 80).toFloat()
+                        s.optInt("hold", 50).toLong(), s.optInt("delay", 80).toLong()
                     )
                 }
                 val ec = EC(
                     c.optString("type"), c.optDouble("x").toFloat(), c.optDouble("y").toFloat(),
                     c.optInt("key"), c.optInt("key2"), c.optString("source"), keys,
                     c.optDouble("r", 100.0).toFloat(), c.optDouble("sens", 1.0).toFloat(),
-                    c.optInt("scene"), c.optInt("target"), steps
+                    c.optInt("scene"), c.optInt("target"), steps, parseMacroMode(c.optString("macroMode", "sequence"))
                 )
                 controls += ec
                 val allKeys = mutableListOf(ec.key, ec.key2)
@@ -92,9 +98,7 @@ class MapperEngine(
     private var devices: List<DevInfo> = emptyList()
     private var injector: TouchInjector? = null
     private val pressed = HashSet<Int>()
-    private val macroQueue = ArrayList<LongArray>() // [시간, 0=down/1=up, 매크로 실행 번호, 단계]
-    private val macroRuns = HashMap<Int, Pair<EC, IntArray>>() // 실행 번호 → (컨트롤, 단계별 포인터)
-    private var macroSeq = 0
+    private val macros = MacroScheduler<EC>()
     private var lastFg = ""
     private var lastSrc = ""
     private var lastRelLog = 0L
@@ -185,7 +189,7 @@ class MapperEngine(
         syncReaders(true)
         while (running) {
             val wait = when {
-                macroQueue.isNotEmpty() -> 4L
+                !macros.isEmpty() -> 4L
                 needsTick() -> 8L
                 else -> 100L
             }
@@ -301,7 +305,10 @@ class MapperEngine(
                     if (down && c.ptr < 0) c.ptr = inj.down(c.x, c.y)
                     else if (!down) lift(c)
                 }
-                "macro" -> if (down && c.matches(k)) runMacro(c)
+                "macro" -> if (c.matches(k)) {
+                    if (down) macros.press(c, SystemClock.uptimeMillis(), c.steps, c.macroMode) { ptr -> injector?.up(ptr) }
+                    else macros.release(c) { ptr -> injector?.up(ptr) }
+                }
                 "scene" -> if (down && c.matches(k)) { switchScene(c.target); return }
                 "stick" -> if (c.source == "WASD" && k in c.keys) updateWasd(c)
             }
@@ -309,13 +316,10 @@ class MapperEngine(
     }
 
     private fun updateWasd(c: EC) {
-        var x = 0f; var y = 0f
-        if (c.keys[0] in pressed) y -= 1f
-        if (c.keys[1] in pressed) y += 1f
-        if (c.keys[2] in pressed) x -= 1f
-        if (c.keys[3] in pressed) x += 1f
-        val len = hypot(x, y)
-        if (len > 0f) { x /= len; y /= len }
+        val (x, y) = AnalogMath.digitalVector(
+            up = c.keys[0] in pressed, down = c.keys[1] in pressed,
+            left = c.keys[2] in pressed, right = c.keys[3] in pressed
+        )
         driveStick(c, x, y, 0f)
     }
 
@@ -327,13 +331,9 @@ class MapperEngine(
             when (c.type) {
                 "stick" -> driveStick(c, x, y, cfg.deadzone)
                 "aim" -> {
-                    val m = hypot(x, y)
-                    if (m < cfg.deadzone) { c.vx = 0f; c.vy = 0f; lift(c) }
-                    else {
-                        val s = ((m - cfg.deadzone) / (1f - cfg.deadzone)).coerceIn(0f, 1f)
-                        val curve = s * s // 미세 조준이 쉽도록 곡선 적용
-                        c.vx = x / m * curve; c.vy = y / m * curve
-                    }
+                    val (vx, vy) = AnalogMath.aimCurve(x, y, cfg.deadzone)
+                    c.vx = vx; c.vy = vy
+                    if (vx == 0f && vy == 0f) lift(c)
                 }
             }
         }
@@ -341,10 +341,8 @@ class MapperEngine(
 
     private fun driveStick(c: EC, x: Float, y: Float, dz: Float) {
         val inj = injector ?: return
-        var m = hypot(x, y)
-        if (m <= dz || m == 0f) { lift(c); return }
-        var nx = x; var ny = y
-        if (m > 1f) { nx /= m; ny /= m; m = 1f }
+        val (nx, ny) = AnalogMath.deadzone(x, y, dz)
+        if (nx == 0f && ny == 0f) { lift(c); return }
         val tx = c.x + nx * c.r
         val ty = c.y + ny * c.r
         if (c.ptr < 0) {
@@ -401,32 +399,8 @@ class MapperEngine(
                 if (c.source == "MOUSE" && c.ptr >= 0 && now - c.lastMove > 350) lift(c)
             }
         }
-        // 매크로 진행
-        if (macroQueue.isNotEmpty()) {
-            val due = macroQueue.filter { it[0] <= now }.sortedBy { it[0] }
-            for (a in due) {
-                macroQueue.remove(a)
-                val run = macroRuns[a[2].toInt()] ?: continue
-                val (c, ptrs) = run
-                val si = a[3].toInt()
-                val st = c.steps[si]
-                if (a[1] == 0L) ptrs[si] = inj.down(st[0], st[1])
-                else if (ptrs[si] >= 0) { inj.up(ptrs[si]); ptrs[si] = -1 }
-            }
-            macroRuns.keys.filter { id -> macroQueue.none { it[2].toInt() == id } }.forEach { macroRuns.remove(it) }
-        }
-    }
-
-    private fun runMacro(c: EC) {
-        if (c.steps.isEmpty()) return
-        val id = ++macroSeq
-        macroRuns[id] = c to IntArray(c.steps.size) { -1 }
-        var t = SystemClock.uptimeMillis()
-        c.steps.forEachIndexed { i, s ->
-            macroQueue += longArrayOf(t, 0, id.toLong(), i.toLong())
-            macroQueue += longArrayOf(t + s[2].toLong(), 1, id.toLong(), i.toLong())
-            t += (s[2] + s[3]).toLong()
-        }
+        // 매크로(연타/토글/시퀀스) 진행
+        if (!macros.isEmpty()) macros.tick(now, { x, y -> inj.down(x, y) }, { ptr -> inj.up(ptr) })
     }
 
     private fun switchScene(target: Int) {
@@ -441,7 +415,7 @@ class MapperEngine(
 
     private fun releaseAll() {
         for (c in cfg.controls) { c.ptr = -1; c.vx = 0f; c.vy = 0f }
-        macroQueue.clear(); macroRuns.clear()
+        macros.stopAll { } // 포인터는 injector.releaseAll() 이 한 번에 정리한다
         injector?.releaseAll()
     }
 }
