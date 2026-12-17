@@ -29,8 +29,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK 설정
-        uses: android-actions/setup-android@v3
+      # (CI 워크플로와 동일한 이유로) android-actions/setup-android 대신
+      # 러너에 이미 설치된 SDK의 sdkmanager로 라이선스만 비대화형으로 동의한다.
+      - name: Android SDK 라이선스 동의 및 패키지 확인
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort | tail -n1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
       - name: Gradle 캐시
         uses: gradle/actions/setup-gradle@v3

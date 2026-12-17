@@ -28,8 +28,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK 설정
-        uses: android-actions/setup-android@v3
+      # android-actions/setup-android 는 ubuntu-latest에 이미 깔려 있는 cmdline-tools와
+      # 버전이 달라 새로 받으려 하고, 그 과정에서 sdkmanager --licenses 가 표준입력 없이
+      # 돌다가 "7 of 8 licenses not accepted"로 exit code 1을 내며 실패했다.
+      # GitHub 호스티드 러너는 ANDROID_HOME에 SDK(필요한 플랫폼/빌드툴 포함)가 이미 설치돼
+      # 있으므로, 그 sdkmanager로 라이선스만 비대화형으로 동의하고 필요한 패키지를 보장한다.
+      - name: Android SDK 라이선스 동의 및 패키지 확인
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort | tail -n1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
       - name: Gradle 캐시
         uses: gradle/actions/setup-gradle@v3
