@@ -4,7 +4,6 @@ import android.os.SystemClock
 import org.json.JSONObject
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import kotlin.math.hypot
 import kotlin.math.min
 
 /** 엔진용 컨트롤 (좌표는 픽셀) */
@@ -39,6 +38,7 @@ class EngineConfig(json: String) {
     var overlayToggleKeys = intArrayOf(87)
     var usesKeyboard = false
     var usesMouse = false
+    var screenW = 1920f
     var screenH = 1080f
     var forcePads: Set<String> = emptySet()
     var display = 0
@@ -47,6 +47,7 @@ class EngineConfig(json: String) {
         if (json.isNotBlank()) {
             val o = JSONObject(json)
             deadzone = o.optDouble("deadzone", 0.15).toFloat()
+            screenW = o.optDouble("w", 1920.0).toFloat()
             screenH = o.optDouble("h", 1080.0).toFloat()
             display = o.optInt("display", 0)
             o.optJSONArray("forcePads")?.let { a -> forcePads = (0 until a.length()).map { a.getString(it) }.toSet() }
@@ -388,17 +389,16 @@ class MapperEngine(
             if (c.ptr < 0) return
             c.px = c.x; c.py = c.y
         }
-        var nx = c.px + dx; var ny = c.py + dy
-        if (hypot(nx - c.x, ny - c.y) > c.r) {
+        val step = AimDrag.next(c.px, c.py, c.x, c.y, dx, dy, c.r, cfg.screenW, cfg.screenH)
+        if (step.recenter) {
             // 영역 끝에 닿으면 손가락을 떼고 중앙에서 다시 시작 (무한 회전)
             inj.up(c.ptr)
             c.ptr = inj.down(c.x, c.y)
             if (c.ptr < 0) return
-            nx = c.x + dx; ny = c.y + dy
         }
-        c.px = nx; c.py = ny
+        c.px = step.x; c.py = step.y
         c.lastMove = SystemClock.uptimeMillis()
-        inj.move(c.ptr, nx, ny)
+        inj.move(c.ptr, step.x, step.y)
     }
 
     private fun needsTick(): Boolean =
