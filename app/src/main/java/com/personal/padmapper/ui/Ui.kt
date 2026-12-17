@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -144,6 +145,47 @@ object Ui {
             .setMessage("게임패드, 키보드 또는 마우스에서\n지정할 버튼을 한 번 누르세요.")
             .setNegativeButton("취소") { _, _ -> }
             .setOnDismissListener { Bridge.remove(l); Bridge.setLearning(false) }, overlay)
+    }
+
+    /**
+     * 단축키 하나를 나타내는 칩(태그). 칩 전체(또는 오른쪽의 ✕)를 누르면 [onRemove] 가 호출된다 —
+     * "탭하거나 삭제 버튼으로 지울 수 있게" 라는 요구를 하나의 간단한 동작으로 충족한다.
+     */
+    fun keyChip(ctx: Context, label: String, onRemove: () -> Unit): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(ctx.dp(10), ctx.dp(6), ctx.dp(8), ctx.dp(6))
+        background = GradientDrawable().apply {
+            setColor(0xFF263238.toInt())
+            setStroke(ctx.dp(1), 0xFF4FC3F7.toInt())
+            cornerRadius = ctx.dp(16).toFloat()
+        }
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dp(8) }
+        isClickable = true; isFocusable = true
+        setOnClickListener { onRemove() }
+        addView(text(ctx, label, 14f).apply { setTextColor(0xFFE0F7FA.toInt()) })
+        addView(text(ctx, " ✕", 14f, true).apply {
+            setTextColor(0xFFFF8A80.toInt())
+            isClickable = true; isFocusable = true
+            setOnClickListener { onRemove() }
+        })
+    }
+
+    /**
+     * 현재 지정된 키들을 칩으로 한 줄에 보여준다(가로 스크롤 가능 — 키가 많아져도 줄바꿈 없이
+     * 깔끔하게 들어간다). 지정된 키가 없으면 안내 문구만 보여준다.
+     */
+    fun keyChipsRow(ctx: Context, keys: IntArray, onRemove: (Int) -> Unit): View {
+        val inner = hbox(ctx)
+        if (keys.isEmpty()) {
+            inner.addView(text(ctx, "지정된 키 없음", 13f).apply { setTextColor(0xFF9E9E9E.toInt()) })
+        } else {
+            for (k in keys) inner.addView(keyChip(ctx, Keys.name(k)) { onRemove(k) })
+        }
+        return HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(inner)
+        }
     }
 }
 
