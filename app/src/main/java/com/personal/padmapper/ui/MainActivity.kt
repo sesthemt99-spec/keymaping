@@ -17,7 +17,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.FileProvider
 import com.personal.padmapper.model.GamePresets
-import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Presets
 import com.personal.padmapper.model.Profile
 import com.personal.padmapper.model.ProfileBackup
@@ -216,16 +215,16 @@ class MainActivity : Activity(), Bridge.L {
 
         // 3. 단축키 — 길이가 길어서 기본 접힘, 눌러서 펼침
         accordion("3. 단축키", shortcutsExpanded, onToggle = { shortcutsExpanded = !shortcutsExpanded; render() }) {
-            line("매핑 켜기/끄기: " + store.toggleKeys.joinToString(", ") { Keys.name(it) })
-            row("키 추가" to { Ui.learnKey(this, false) { k -> store.toggleKeys = (store.toggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-                "초기화" to { store.toggleKeys = intArrayOf(316, 88); reloadService(); render() })
-            line("마우스 조준 ↔ 커서 전환: " + store.aimToggleKeys.joinToString(", ") { Keys.name(it) })
-            row("키 추가" to { Ui.learnKey(this, false) { k -> store.aimToggleKeys = (store.aimToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-                "초기화" to { store.aimToggleKeys = intArrayOf(41); reloadService(); render() })
-            line("오버레이(떠있는 버튼/배치 표시) 숨기기↔보이기: " + store.overlayToggleKeys.joinToString(", ") { Keys.name(it) })
-            row("키 추가" to { Ui.learnKey(this, false) { k -> store.overlayToggleKeys = (store.overlayToggleKeys.toSet() + k).toIntArray(); reloadService(); render() } },
-                "초기화" to { store.overlayToggleKeys = intArrayOf(87); reloadService(); render() })
-            line("매핑은 켠 채로 오버레이 창만 잠깐 숨기고 싶을 때 써요. PC 화면공유·미러링 중 일부 온라인 게임이 오버레이 존재 자체에 반응해 화면이 멈추는 경우에 유용해요. 알림의 '오버레이 숨기기/보이기' 버튼으로도 똑같이 할 수 있어요.", 13f)
+            fun shortcutGroup(label: String, keys: IntArray, defaults: IntArray, set: (IntArray) -> Unit) {
+                line(label)
+                root.addView(Ui.keyChipsRow(this, keys) { k -> set(keys.filter { it != k }.toIntArray()); reloadService(); render() })
+                row("＋ 키 추가" to { Ui.learnKey(this, false) { k -> set((keys.toSet() + k).toIntArray()); reloadService(); render() } },
+                    "초기화" to { set(defaults); reloadService(); render() })
+            }
+            shortcutGroup("매핑 켜기/끄기", store.toggleKeys, intArrayOf(316, 88)) { store.toggleKeys = it }
+            shortcutGroup("마우스 조준 ↔ 커서 전환", store.aimToggleKeys, intArrayOf(41)) { store.aimToggleKeys = it }
+            shortcutGroup("오버레이(떠있는 버튼/배치 표시) 숨기기↔보이기", store.overlayToggleKeys, intArrayOf(87)) { store.overlayToggleKeys = it }
+            line("각 키는 칩을 눌러(또는 칩의 ✕) 바로 지울 수 있어요. 매핑은 켠 채로 오버레이 창만 잠깐 숨기고 싶을 때 써요 — PC 화면공유·미러링 중 일부 온라인 게임이 오버레이 존재 자체에 반응해 화면이 멈추는 경우에 유용해요. 알림의 '오버레이 숨기기/보이기' 버튼으로도 똑같이 할 수 있어요.", 13f)
         }
 
         divider()
