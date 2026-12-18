@@ -23,9 +23,16 @@ object LayoutBounds {
      * @param pad 각 컨트롤 주변에 더해줄 여백(px) — 라벨 텍스트, 매크로 지점 번호 등을 위한 공간
      * @param radiusOf 컨트롤 하나의 그려지는 반지름(px)을 구하는 함수. 실제로 화면에 그릴 때 쓰는
      *                 반지름 계산과 같은 값을 쓰기 위해 호출자가 넘겨준다 (그래야 잘리지 않는다)
+     * @param marginRatio 화면공유/미러링 레터박스 여백 비율(0..0.49). 기본값 0 이면 기존과 동일하게
+     *   화면 전체를 그대로 쓴다. 0 보다 크면 [Letterbox.map]과 같은 유효 영역 기준으로 좌표를 계산해서,
+     *   HUD/편집기에 그려지는 바운딩 박스가 실제 터치 주입 좌표([ui.Core.ConfigBuilder.build])와
+     *   항상 같은 기준을 쓰게 한다.
      * @return 컨트롤이 하나도 없으면 null. 아니면 화면 범위(0..w, 0..h) 안으로 잘라낸 사각형
      */
-    fun compute(controls: List<Control>, scene: Int, w: Float, h: Float, pad: Float, radiusOf: (Control) -> Float): Rect? {
+    fun compute(
+        controls: List<Control>, scene: Int, w: Float, h: Float, pad: Float,
+        marginRatio: Float = 0f, radiusOf: (Control) -> Float
+    ): Rect? {
         var l = Float.MAX_VALUE; var t = Float.MAX_VALUE
         var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
         var any = false
@@ -38,8 +45,10 @@ object LayoutBounds {
 
         for (c in controls) {
             if (c.scene != -1 && c.scene != scene) continue
-            expand(c.x * w, c.y * h, radiusOf(c) + pad)
-            if (c.type == CType.MACRO) for (s in c.steps) expand(s.x * w, s.y * h, pad)
+            expand(Letterbox.map(c.x, w, marginRatio), Letterbox.map(c.y, h, marginRatio), radiusOf(c) + pad)
+            if (c.type == CType.MACRO) for (s in c.steps) {
+                expand(Letterbox.map(s.x, w, marginRatio), Letterbox.map(s.y, h, marginRatio), pad)
+            }
         }
         if (!any) return null
         return Rect(

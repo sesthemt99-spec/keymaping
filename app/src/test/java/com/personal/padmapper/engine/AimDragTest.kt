@@ -177,4 +177,17 @@ class AimDragTest {
         assertEquals(withDefault.x, withExplicitZero.x, 0.001f)
         assertEquals(withDefault.y, withExplicitZero.y, 0.001f)
     }
+
+    @Test
+    fun negativeViewMarginDoesNotDisableScreenBoundClamp() {
+        // viewMarginX/Y 는 항상 0 이상이어야 한다(EngineConfig.viewMargin 이 0..0.49 로 이미 눌러
+        // 담으므로 정상 경로에서는 음수가 들어올 수 없지만, 방어적으로 한 번 더 막아야 한다) —
+        // 음수가 그대로 쓰이면 lo/hi 계산이 뒤집혀 화면 경계 클램프 자체가 사실상 사라진다.
+        val step = AimDrag.next(
+            px = cx, py = cy, cx = cx, cy = cy, dx = 1_000_000f, dy = 1_000_000f, r = -1f,
+            screenW = screenW, screenH = screenH, viewMarginX = -500f, viewMarginY = -500f
+        )
+        assert(step.x in 0f..screenW) { "음수 viewMarginX 로 화면 경계 클램프가 무력화됨: ${step.x}" }
+        assert(step.y in 0f..screenH) { "음수 viewMarginY 로 화면 경계 클램프가 무력화됨: ${step.y}" }
+    }
 }

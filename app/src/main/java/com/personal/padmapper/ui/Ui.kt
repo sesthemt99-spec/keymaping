@@ -26,6 +26,7 @@ import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Layout
 import com.personal.padmapper.model.LayoutBounds
+import com.personal.padmapper.model.Letterbox
 import com.personal.padmapper.model.Src
 
 fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
@@ -235,20 +236,30 @@ class ControlPainter(private val ctx: Context) {
      * 플레이 중 배치 표시(HUD) 오버레이 창의 크기를 화면 전체 대신 실제 필요한 영역만으로
      * 줄이기 위한 바운딩 박스(화면 절대 좌표, px). 컨트롤이 없으면 null.
      */
-    fun bounds(lay: Layout, scene: Int, w: Float, h: Float): RectF? {
+    /**
+     * @param marginRatio 화면공유/미러링 레터박스 여백 비율(0..0.49). 기본값 0 이면 기존과 동일하게
+     *   화면 전체를 그대로 쓴다. [ui.Core.Store.viewportMargin] 값을 그대로 넘기면, 실제 터치가
+     *   주입되는 자리([ui.Core.ConfigBuilder.build]가 같은 [com.personal.padmapper.model.Letterbox]로
+     *   계산한 좌표)와 이 바운딩 박스 계산 기준이 항상 일치한다.
+     */
+    fun bounds(lay: Layout, scene: Int, w: Float, h: Float, marginRatio: Float = 0f): RectF? {
         val short = minOf(w, h)
         val pad = ctx.dp(34).toFloat() // 라벨 텍스트/매크로 지점 번호가 잘리지 않을 여백
-        val r = LayoutBounds.compute(lay.controls, scene, w, h, pad) { radius(it, short) } ?: return null
+        val r = LayoutBounds.compute(lay.controls, scene, w, h, pad, marginRatio) { radius(it, short) } ?: return null
         return RectF(r.left, r.top, r.right, r.bottom)
     }
 
+    /**
+     * @param marginRatio [bounds]와 같은 뜻 — 실제 터치 주입 좌표와 같은 기준으로 그려서, 여백이
+     *   있을 때 "보이는 버튼 위치"와 "실제로 눌리는 위치"가 어긋나지 않게 한다.
+     */
     fun draw(cv: Canvas, lay: Layout, scene: Int, w: Float, h: Float, ox: Float, oy: Float,
-             alpha: Float, selected: Control?) {
+             alpha: Float, selected: Control?, marginRatio: Float = 0f) {
         val short = minOf(w, h)
         val a = (alpha * 255).toInt().coerceIn(0, 255)
         for (c in lay.controls) {
             if (c.scene != -1 && c.scene != scene) continue
-            val x = c.x * w - ox; val y = c.y * h - oy
+            val x = Letterbox.map(c.x, w, marginRatio) - ox; val y = Letterbox.map(c.y, h, marginRatio) - oy
             val col = color(c)
             val r = radius(c, short)
             fill.color = col; fill.alpha = (a * 0.45f).toInt()
@@ -266,7 +277,7 @@ class ControlPainter(private val ctx: Context) {
                 CType.MACRO -> {
                     cv.drawCircle(x, y, r, fill); cv.drawCircle(x, y, r, stroke)
                     c.steps.forEachIndexed { i, s ->
-                        val sx = s.x * w - ox; val sy = s.y * h - oy
+                        val sx = Letterbox.map(s.x, w, marginRatio) - ox; val sy = Letterbox.map(s.y, h, marginRatio) - oy
                         cv.drawCircle(sx, sy, ctx.dp(12).toFloat(), dash)
                         txt.alpha = a
                         cv.drawText("${i + 1}", sx, sy + ctx.dp(5), txt)

@@ -105,6 +105,60 @@ class GamePresetsTest {
         assertEquals("같은 key2(키보드/마우스 코드)를 쓰는 서로 다른 컨트롤이 있음", key2s.size, key2s.distinct().size)
     }
 
+    // ───────── 레터박스/화면공유 여백 클램프와의 충돌 여부(요청 2, 3번) ─────────
+    // ConfigBuilder.build()는 쁘띠 플래닛의 정규화 좌표(0..1)를 Letterbox.map()으로 픽셀 변환한다.
+    // 여백 비율이 커져도(최대 0.49, UI가 실제로 노출하는 범위는 0..0.3) C/Q↔줍기 팝업/액션 클러스터
+    // 분리, 도구 휠·가방·퀘스트의 가장자리 마진, 낚시 보조 키들이 서로 겹치거나 화면 밖/0으로
+    // 뭉개지지 않아야 한다 — Letterbox.map 은 순서를 보존하는 선형 변환이므로 이론적으로는 항상
+    // 유지돼야 하지만, 실제 프리셋 좌표로 직접 돌려서 회귀를 막는다.
+
+    @Test fun petitPlanetPixelCoordinatesNeverLeaveScreenOrCollapseToZeroAtAnyMargin() {
+        val controls = GamePresets.byKey("petit_planet")!!.build().controls
+        val w = 3040f; val h = 1904f // CHANGELOG/노트에 기준으로 언급된 Y700 해상도
+        for (margin in listOf(0f, 0.03f, 0.06f, 0.10f, 0.3f, 0.49f)) {
+            for (c in controls) {
+                val px = Letterbox.map(c.x, w, margin)
+                val py = Letterbox.map(c.y, h, margin)
+                assertTrue("margin=$margin 에서 ${c.key}/${c.key2} 의 x 픽셀이 화면 밖: $px", px in 0f..w)
+                assertTrue("margin=$margin 에서 ${c.key}/${c.key2} 의 y 픽셀이 화면 밖: $py", py in 0f..h)
+                if (margin > 0f) {
+                    // 여백이 있으면 정규화 0/1 에 아주 가깝지 않은 이상 픽셀이 정확히 화면 끝(0 또는
+                    // 전체 크기)으로 뭉개지면 안 된다 — 여백을 무시하고 과거 raw 변환을 쓰는 회귀 방지
+                    if (c.x > 0.001f && c.x < 0.999f) assertTrue("x 가 뭉개짐(px=$px)", px > 0f && px < w)
+                    if (c.y > 0.001f && c.y < 0.999f) assertTrue("y 가 뭉개짐(py=$py)", py > 0f && py < h)
+                }
+                for (step in c.steps) {
+                    val spx = Letterbox.map(step.x, w, margin)
+                    val spy = Letterbox.map(step.y, h, margin)
+                    assertTrue("margin=$margin 에서 매크로 지점 x 가 화면 밖: $spx", spx in 0f..w)
+                    assertTrue("margin=$margin 에서 매크로 지점 y 가 화면 밖: $spy", spy in 0f..h)
+                }
+            }
+        }
+    }
+
+    @Test fun petitPlanetButtonSeparationSurvivesLetterboxMarginAtAnyRatio() {
+        // Letterbox.map 은 각 축에 대해 순서를 보존하는 선형 변환이라, 정규화 좌표에서 떨어져 있던
+        // 두 컨트롤은 margin 이 얼마든 픽셀 좌표에서도 서로 다른 자리를 유지해야 한다(겹쳐서 하나의
+        // 입력으로 두 버튼이 동시에 눌리는 것을 방지).
+        val controls = GamePresets.byKey("petit_planet")!!.build().controls
+        val w = 3040f; val h = 1904f
+        val ccw = controls.first { it.key == 306 && it.key2 == 16 } // C/Q (반시계)
+        val cw = controls.first { it.key == 309 && it.key2 == 18 } // Z/E (시계)
+        val bite = controls.first { it.key == 305 && it.key2 == 34 } // 입질 포착/당기기 보조
+        val toolWheel = controls.first { it.key == 310 && it.key2 == 15 } // LB/TAB 도구 휠
+        for (margin in listOf(0f, 0.03f, 0.1f, 0.3f, 0.49f)) {
+            fun px(x: Float) = Letterbox.map(x, w, margin)
+            fun py(y: Float) = Letterbox.map(y, h, margin)
+            val dCcwCw = kotlin.math.hypot((px(ccw.x) - px(cw.x)).toDouble(), (py(ccw.y) - py(cw.y)).toDouble())
+            assertTrue("margin=$margin 에서 C/Q 와 Z/E 가 겹칠 만큼 가까움: $dCcwCw", dCcwCw > 1.0)
+            val dBiteToolWheel = kotlin.math.hypot(
+                (px(bite.x) - px(toolWheel.x)).toDouble(), (py(bite.y) - py(toolWheel.y)).toDouble()
+            )
+            assertTrue("margin=$margin 에서 낚시 보조(B/G)와 도구 휠이 겹칠 만큼 가까움: $dBiteToolWheel", dBiteToolWheel > 1.0)
+        }
+    }
+
     @Test fun onceHumanKeyBindingsDoNotConflictWithGlobalShortcuts() {
         // 전역 기본 단축키: 매핑 ON/OFF(패드 홈=316, F12=88), 오버레이 숨기기(F11=87), 마우스 조준 전환(`=41)
         val reserved = setOf(316, 88, 87, 41)
