@@ -40,6 +40,10 @@ class EngineConfig(json: String) {
     var usesMouse = false
     var screenW = 1920f
     var screenH = 1080f
+    /** 화면공유/미러링 중 생기는 레터박스 여백 비율(가로/세로 각 축에 양쪽 동일 적용). 0 = 보정 없음.
+     *  ui/Core.kt의 ConfigBuilder.build()가 이미 이 값으로 모든 버튼/매크로 좌표를 "유효 영역" 기준
+     *  으로 바꿔 보내므로, 엔진은 이 값을 시점(AIM) 드래그의 실시간 경계 클램프에만 쓰면 된다. */
+    var viewMargin = 0f
     var forcePads: Set<String> = emptySet()
     var display = 0
 
@@ -49,6 +53,7 @@ class EngineConfig(json: String) {
             deadzone = o.optDouble("deadzone", 0.15).toFloat()
             screenW = o.optDouble("w", 1920.0).toFloat()
             screenH = o.optDouble("h", 1080.0).toFloat()
+            viewMargin = o.optDouble("viewMargin", 0.0).toFloat().coerceIn(0f, 0.49f)
             display = o.optInt("display", 0)
             o.optJSONArray("forcePads")?.let { a -> forcePads = (0 until a.length()).map { a.getString(it) }.toSet() }
             o.optJSONArray("toggleKeys")?.let { a -> toggleKeys = IntArray(a.length()) { a.getInt(it) } }
@@ -389,7 +394,10 @@ class MapperEngine(
             if (c.ptr < 0) return
             c.px = c.x; c.py = c.y
         }
-        val step = AimDrag.next(c.px, c.py, c.x, c.y, dx, dy, c.r, cfg.screenW, cfg.screenH)
+        val step = AimDrag.next(
+            c.px, c.py, c.x, c.y, dx, dy, c.r, cfg.screenW, cfg.screenH,
+            viewMarginX = cfg.viewMargin * cfg.screenW, viewMarginY = cfg.viewMargin * cfg.screenH
+        )
         if (step.recenter) {
             // 영역 끝에 닿으면 손가락을 떼고 중앙에서 다시 시작 (무한 회전)
             inj.up(c.ptr)

@@ -26,7 +26,7 @@ class GamePresetsTest {
     }
 
     @Test fun everyPresetIncludesRepeatAndToggleMacroExamples() {
-        // 쁘띠 플래닛은 타이밍이 중요한 농사/낚시/채집·회전 조작 위주라 의도적으로 매크로가 없다 — 따로 검증한다
+        // 쁘띠 플래닛(v2)은 낚시 연타 보조용 REPEAT 매크로 한 종류만 의도적으로 넣었다(TOGGLE은 없음) — 따로 검증한다
         for (p in GamePresets.all.filter { it.key != "petit_planet" }) {
             val macros = p.build().controls.filter { it.type == CType.MACRO }
             assertTrue("${p.title}: REPEAT 매크로 예시가 없음", macros.any { it.macroMode == MacroModeKind.REPEAT })
@@ -36,11 +36,16 @@ class GamePresetsTest {
         }
     }
 
-    @Test fun petitPlanetHasNoMacrosByDesign() {
+    @Test fun petitPlanetHasExactlyOneFishingRepeatMacroAndNoToggle() {
+        // v2: 농사/낚시/채집·회전 타이밍을 방해하지 않도록 TOGGLE은 여전히 넣지 않고, 낚시 연속
+        // 당기기를 돕는 REPEAT 매크로 한 개만 예시로 추가했다.
         val preset = GamePresets.byKey("petit_planet")
         assertNotNull(preset)
         val macros = preset!!.build().controls.filter { it.type == CType.MACRO }
-        assertTrue("쁘띠 플래닛은 타이밍 조작을 방해하지 않도록 매크로가 없어야 함", macros.isEmpty())
+        assertTrue("TOGGLE 매크로가 있으면 안 됨(의도적으로 제외)", macros.none { it.macroMode == MacroModeKind.TOGGLE })
+        val repeats = macros.filter { it.macroMode == MacroModeKind.REPEAT }
+        assertEquals("낚시 연타 보조 REPEAT 매크로가 정확히 1개여야 함", 1, repeats.size)
+        repeats.forEach { assertTrue("매크로에 누를 좌표가 없음", it.steps.isNotEmpty()) }
     }
 
     @Test fun petitPlanetKeyBindingsDoNotConflictWithGlobalShortcuts() {
@@ -58,19 +63,46 @@ class GamePresetsTest {
         val lay = GamePresets.byKey("petit_planet")!!.build()
         fun hasKey(k: Int) = lay.controls.any { it.key == k || it.key2 == k }
         assertTrue("WASD 이동 스틱 없음", lay.controls.any { it.type == CType.STICK && it.source == Src.WASD })
-        assertTrue("Shift(대시/스프린트) 없음", hasKey(42))
-        assertTrue("Space(점프/건너기) 없음", hasKey(57))
-        assertTrue("M1 좌클릭(주 도구 액션) 없음", hasKey(272))
-        assertTrue("F(상호작용/줍기/대화) 없음", hasKey(33))
-        assertTrue("Tab(도구 휠) 없음", hasKey(15))
-        assertTrue("T(정밀 모드 전환) 없음", hasKey(20))
-        assertTrue("Q(회전 반시계) 없음", hasKey(16))
-        assertTrue("E(회전 시계) 없음", hasKey(18))
-        assertTrue("=(줌 인) 없음", hasKey(13))
-        assertTrue("-(줌 아웃) 없음", hasKey(12))
-        assertTrue("J(임무 노트) 없음", hasKey(36))
-        assertTrue("Esc(메뉴/나가기) 없음", hasKey(1))
+        // 우측 하단 액션 클러스터 (A/SPC, L3/SHF, Y/T, Z/E, RB/F, RT/M1) — 그대로 유지
+        assertTrue("Shift(대시/스프린트, L3/SHF) 없음", hasKey(42))
+        assertTrue("Space(점프/건너기, A/SPC) 없음", hasKey(57))
+        assertTrue("M1 좌클릭(도구 사용/캐스팅, RT/M1) 없음", hasKey(272))
+        assertTrue("F(상호작용/줍기/대화, RB/F) 없음", hasKey(33))
+        assertTrue("T(정밀 모드 전환, Y/T) 없음", hasKey(20))
+        assertTrue("E(회전 시계, Z/E) 없음", hasKey(18))
+        // 우측 도구/휠(LB/TAB, 줌 +/-) · SEL/ESC(가방) · STA/J(퀘스트)
+        assertTrue("Tab(도구 휠, LB/TAB) 없음", hasKey(15))
+        assertTrue("=(줌 인, +) 없음", hasKey(13))
+        assertTrue("-(줌 아웃, -) 없음", hasKey(12))
+        assertTrue("Esc(가방, SEL/ESC) 없음", hasKey(1))
+        assertTrue("J(퀘스트, STA/J) 없음", hasKey(36))
+        // C/Q(회전 반시계) — 분리됐지만 키 바인딩 자체는 유지
+        assertTrue("Q(회전 반시계, C/Q) 없음", hasKey(16))
+        // 낚시 전용 추가 키
+        assertTrue("G(입질 포착/당기기 보조, B/G) 없음", hasKey(34))
+        assertTrue("V(낚시 연타 보조 REPEAT 매크로) 없음", hasKey(47))
         assertTrue("시점/마우스 AIM 컨트롤 없음", lay.controls.any { it.type == CType.AIM })
+    }
+
+    @Test fun petitPlanetCQRotationIsSeparatedFromCenterPopupAndActionCluster() {
+        // C/Q(반시계 회전)는 화면 중앙의 '줍기' 팝업 및 액션 클러스터 본진과 겹치지 않도록
+        // 화면 오른쪽 가장자리(x >= 0.9)로 분리돼 있어야 한다.
+        val lay = GamePresets.byKey("petit_planet")!!.build()
+        val ccw = lay.controls.first { it.key == 306 && it.key2 == 16 }
+        assertTrue("C/Q 가 여전히 화면 중앙/액션 클러스터 쪽에 남아있음 (x=${ccw.x})", ccw.x >= 0.9f)
+        // 시계 방향 회전(Z/E)과는 분명히 다른 자리여야 한다(겹치면 안 됨)
+        val cw = lay.controls.first { it.key == 309 && it.key2 == 18 }
+        assertTrue("C/Q 와 Z/E 가 너무 가까움", kotlin.math.hypot((ccw.x - cw.x).toDouble(), (ccw.y - cw.y).toDouble()) > 0.1)
+    }
+
+    @Test fun petitPlanetHasNoDuplicateKeyBindingsAcrossDifferentControls() {
+        // onceHuman 과 같은 기준: 같은 컨트롤 안의 key/key2 중복은 괜찮지만, 서로 다른 컨트롤이
+        // 같은 key 또는 같은 key2 를 쓰면 입력 하나로 두 버튼이 동시에 눌리게 된다.
+        val controls = GamePresets.byKey("petit_planet")!!.build().controls
+        val keys = controls.map { it.key }.filter { it != 0 }
+        val key2s = controls.map { it.key2 }.filter { it != 0 }
+        assertEquals("같은 key(게임패드 코드)를 쓰는 서로 다른 컨트롤이 있음", keys.size, keys.distinct().size)
+        assertEquals("같은 key2(키보드/마우스 코드)를 쓰는 서로 다른 컨트롤이 있음", key2s.size, key2s.distinct().size)
     }
 
     @Test fun onceHumanKeyBindingsDoNotConflictWithGlobalShortcuts() {

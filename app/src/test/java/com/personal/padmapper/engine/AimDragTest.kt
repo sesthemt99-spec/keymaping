@@ -132,4 +132,49 @@ class AimDragTest {
         // 재중심화가 실제로 여러 번 일어났어야 한다(그렇지 않으면 테스트가 의미 없음)
         assertTrue("재중심화가 한 번도 안 일어남 — 테스트 전제가 깨짐", recenters > 5)
     }
+
+    // ─────────────── 화면공유/미러링 레터박스 여백(viewMargin) 클램프 ───────────────
+    // 외부 모니터·화면공유 창에 여백이 생기면 실제 활성 영역이 화면 전체보다 작아진다.
+    // viewMarginX/Y 는 그 여백(픽셀)을 알려줘서, 시점 드래그 좌표가 여백 쪽으로 밀리거나
+    // 화면 경계를 넘지 않고 "유효 영역" 안에서만 움직이도록 추가로 클램프한다.
+
+    @Test
+    fun letterboxMarginKeepsCoordinateInsideEffectiveArea_notFullScreen() {
+        // 오른쪽으로 아주 크게 이동해도, 오른쪽에 150px 여백(레터박스)이 있다면 그 여백 안으로는
+        // 못 들어가야 한다 (화면 끝까지는 가도 여백 쪽으로는 밀리면 안 됨)
+        val step = AimDrag.next(
+            px = cx, py = cy, cx = cx, cy = cy, dx = 100000f, dy = 0f, r = 10000f,
+            screenW = screenW, screenH = screenH, viewMarginX = 150f, viewMarginY = 0f
+        )
+        assertTrue("여백(150px) 안으로 밀려 들어감: x=${step.x}", step.x <= screenW - 150f + 0.01f)
+    }
+
+    @Test
+    fun letterboxMarginAppliesToBothSidesSymmetrically() {
+        val lo = AimDrag.next(cx, cy, cx, cy, dx = -100000f, dy = 0f, r = 10000f, screenW = screenW, screenH = screenH, viewMarginX = 150f, viewMarginY = 0f)
+        val hi = AimDrag.next(cx, cy, cx, cy, dx = 100000f, dy = 0f, r = 10000f, screenW = screenW, screenH = screenH, viewMarginX = 150f, viewMarginY = 0f)
+        assertTrue(lo.x >= 150f - 0.01f)
+        assertTrue(hi.x <= screenW - 150f + 0.01f)
+    }
+
+    @Test
+    fun letterboxMarginAppliesDuringRecenterToo_notOnlyPlainClamp() {
+        // 재중심화가 트리거되는 큰 델타에서도 여백 클램프가 함께 적용돼야 한다
+        val px = cx + 195f; val py = cy
+        val step = AimDrag.next(
+            px, py, cx, cy, dx = 500f, dy = 0f, r = r,
+            screenW = screenW, screenH = screenH, viewMarginX = screenW / 2f - 50f, viewMarginY = 0f
+        )
+        assertTrue(step.recenter)
+        assertTrue(step.x <= screenW - (screenW / 2f - 50f) + 0.01f)
+    }
+
+    @Test
+    fun zeroViewMarginMatchesPreviousFullScreenBehavior() {
+        // viewMarginX/Y 기본값(0)은 레터박스 보정이 생기기 전과 완전히 동일해야 한다(회귀 없음)
+        val withDefault = AimDrag.next(cx, cy, cx, cy, dx = 50f, dy = 30f, r = r, screenW = screenW, screenH = screenH)
+        val withExplicitZero = AimDrag.next(cx, cy, cx, cy, dx = 50f, dy = 30f, r = r, screenW = screenW, screenH = screenH, viewMarginX = 0f, viewMarginY = 0f)
+        assertEquals(withDefault.x, withExplicitZero.x, 0.001f)
+        assertEquals(withDefault.y, withExplicitZero.y, 0.001f)
+    }
 }
