@@ -60,4 +60,27 @@ class EngineConfigTest {
         assertEquals(1920f, cfg.screenW, 0.001f)
         assertEquals(1080f, cfg.screenH, 0.001f)
     }
+
+    // ───────────────────── viewMargin (화면공유/미러링 레터박스 여백) ─────────────────────
+    // ui/Core.kt 의 ConfigBuilder.build()가 JSON 최상위에 항상 "viewMargin" 을 넣어 보내므로
+    // (기본 0), 엔진도 이를 읽어서 AimDrag 의 실시간 경계 클램프에 쓴다.
+
+    @Test
+    fun parsesViewMarginFromJson() {
+        val cfg = EngineConfig("""{"viewMargin":0.1}""")
+        assertEquals(0.1f, cfg.viewMargin, 0.001f)
+    }
+
+    @Test
+    fun viewMarginDefaultsToZeroWhenAbsent() {
+        val cfg = EngineConfig("""{"w":1920}""")
+        assertEquals(0f, cfg.viewMargin, 0.001f)
+    }
+
+    @Test
+    fun viewMarginIsClampedToSafeRange() {
+        // 0.5 이상이면 유효 영역 폭/높이가 0 이하가 되어 좌표 계산이 깨지므로 안전하게 눌러 담는다
+        val cfg = EngineConfig("""{"viewMargin":0.9}""")
+        assert(cfg.viewMargin <= 0.49f) { "viewMargin 이 안전 범위를 넘음: ${cfg.viewMargin}" }
+    }
 }

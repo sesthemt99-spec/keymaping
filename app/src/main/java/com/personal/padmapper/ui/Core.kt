@@ -16,6 +16,7 @@ import com.personal.padmapper.IMapperService
 import com.personal.padmapper.engine.MapperUserService
 import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.Letterbox
 import com.personal.padmapper.model.Presets
 import com.personal.padmapper.model.Profile
 import com.personal.padmapper.model.ScreenCalibration
@@ -97,6 +98,18 @@ class Store(ctx: Context) {
         get() = p.getString("displayMode", "auto") ?: "auto"
         set(v) { p.edit().putString("displayMode", v).apply() }
 
+    /**
+     * 화면공유·미러링 중 생기는 레터박스(상하/좌우 여백) 비율. 0f = 보정 없음(기존과 동일,
+     * 화면 전체를 그대로 씀). 각 축(가로/세로) 크기에 대한 비율로, 양쪽에 똑같이 적용된다
+     * (예: 0.1 이면 화면 폭의 10%를 왼쪽에, 10%를 오른쪽에 비워 둔다).
+     * [ConfigBuilder.build]가 이 값으로 모든 버튼/매크로 좌표를 "화면 전체" 대신 "여백을 뺀
+     * 유효 영역" 기준으로 계산하고, 엔진에도 함께 보내서 시점 드래그가 여백 쪽으로 밀리거나
+     * 화면 경계 밖으로 나가지 않게 한다.
+     */
+    var viewportMargin: Float
+        get() = p.getFloat("viewportMargin", 0f).coerceIn(0f, 0.3f)
+        set(v) { p.edit().putFloat("viewportMargin", v.coerceIn(0f, 0.3f)).apply() }
+
     fun modeName(sig: String): String? = p.getString("mode_$sig", null)
     fun setModeName(sig: String, name: String) { p.edit().putString("mode_$sig", name).apply() }
 
@@ -154,10 +167,17 @@ object ConfigBuilder {
     fun build(store: Store, pr: Profile, scr: Screen.Info): String {
         val lay = layoutFor(store, pr, scr)
         val w = scr.w.toFloat(); val h = scr.h.toFloat(); val s = scr.short.toFloat()
+        // 화면공유/미러링 중 생기는 레터박스 여백 보정: 버튼/매크로 좌표를 화면 "전체" 대신,
+        // 여백을 뺀 "유효 영역" 기준으로 계산한다(순수 로직은 ScreenCalibration.kt 옆의
+        // Letterbox.kt 에 분리돼 있어 단위 테스트가 가능하다). viewportMargin == 0 이면 기존과
+        // 완전히 동일(화면 전체 사용).
+        val margin = store.viewportMargin
+        fun px(x: Float) = Letterbox.map(x, w, margin)
+        fun py(y: Float) = Letterbox.map(y, h, margin)
         val cs = JSONArray()
         for (c in lay.controls) {
             val o = JSONObject()
-                .put("type", c.type).put("x", (c.x * w).toDouble()).put("y", (c.y * h).toDouble())
+                .put("type", c.type).put("x", px(c.x).toDouble()).put("y", py(c.y).toDouble())
                 .put("key", c.key).put("key2", c.key2).put("source", c.source)
                 .put("keys", JSONArray(c.keys.toList()))
                 .put("r", (c.size * s).toDouble()).put("sens", c.sens.toDouble())
@@ -165,7 +185,7 @@ object ConfigBuilder {
             if (c.type == CType.MACRO) {
                 val st = JSONArray()
                 c.steps.forEach {
-                    st.put(JSONObject().put("x", (it.x * w).toDouble()).put("y", (it.y * h).toDouble())
+                    st.put(JSONObject().put("x", px(it.x).toDouble()).put("y", py(it.y).toDouble())
                         .put("hold", it.hold).put("delay", it.delay))
                 }
                 o.put("steps", st).put("macroMode", c.macroMode)
@@ -174,6 +194,7 @@ object ConfigBuilder {
         }
         return JSONObject()
             .put("w", scr.w).put("h", scr.h).put("display", scr.displayId).put("deadzone", pr.deadzone.toDouble())
+            .put("viewMargin", margin.toDouble())
             .put("toggleKeys", JSONArray(store.toggleKeys.toList()))
             .put("aimToggleKeys", JSONArray(store.aimToggleKeys.toList()))
             .put("overlayToggleKeys", JSONArray(store.overlayToggleKeys.toList()))

@@ -21,6 +21,12 @@ import kotlin.math.hypot
  *    좌표가 주입되어 입력이 씹히거나 이상 동작할 수 있었다.
  *
  * 이 객체는 두 문제를 모두 고친, 재사용 가능한 "다음 드래그 좌표" 계산 함수를 제공한다.
+ *
+ * **화면공유/미러링 레터박스 보정**: 외부 모니터·화면공유 창에 검은/흰 여백(레터박스)이 생기면
+ * 실제 게임이 그려지는 "유효 영역"이 화면 전체보다 작아진다. [viewMarginX]/[viewMarginY] 로
+ * 그 여백(픽셀)을 알려주면, 시점 드래그 좌표가 여백 쪽으로 밀리거나 화면 경계를 넘지 않고
+ * 유효 영역 안에서만 움직이도록 추가로 클램프한다. 기본값 0 이면 기존과 동일하게 화면 전체를
+ * 유효 영역으로 본다.
  */
 object AimDrag {
 
@@ -40,10 +46,14 @@ object AimDrag {
      * @param screenW, screenH 실제 화면 크기(픽셀) — 좌표가 화면 밖으로 나가지 않게 막는 안전 경계.
      *   0 이하로 주어지면 그 축은 클램프하지 않는다(테스트/미설정 방어용)
      * @param margin 화면 가장자리에서 얼마나 떨어뜨릴지(픽셀)
+     * @param viewMarginX, viewMarginY 화면공유/미러링 레터박스 여백(픽셀). 각 축 양쪽에 동일하게
+     *   적용된다 — 유효 영역은 [viewMarginX, screenW-viewMarginX] × [viewMarginY, screenH-viewMarginY].
+     *   0(기본값)이면 여백 없이 화면 전체가 유효 영역이다(기존 동작과 동일).
      */
     fun next(
         px: Float, py: Float, cx: Float, cy: Float, dx: Float, dy: Float, r: Float,
-        screenW: Float, screenH: Float, margin: Float = 1f
+        screenW: Float, screenH: Float, margin: Float = 1f,
+        viewMarginX: Float = 0f, viewMarginY: Float = 0f
     ): Step {
         var nx = px + dx
         var ny = py + dy
@@ -64,13 +74,13 @@ object AimDrag {
             }
         }
         if (screenW > 0f) {
-            val lo = margin.coerceAtMost(screenW / 2f)
-            val hi = (screenW - margin).coerceAtLeast(lo)
+            val lo = (viewMarginX + margin).coerceAtMost(screenW / 2f)
+            val hi = (screenW - viewMarginX - margin).coerceAtLeast(lo)
             nx = nx.coerceIn(lo, hi)
         }
         if (screenH > 0f) {
-            val lo = margin.coerceAtMost(screenH / 2f)
-            val hi = (screenH - margin).coerceAtLeast(lo)
+            val lo = (viewMarginY + margin).coerceAtMost(screenH / 2f)
+            val hi = (screenH - viewMarginY - margin).coerceAtLeast(lo)
             ny = ny.coerceIn(lo, hi)
         }
         return Step(nx, ny, recenter)

@@ -176,6 +176,20 @@ class MainActivity : Activity(), Bridge.L {
                 store.displayMode = arrayOf("auto", "main", "ext")[i]; reloadService(); render()
             }, false)
         })
+        val marginPct = (store.viewportMargin * 100).toInt()
+        line(
+            if (marginPct == 0) "화면공유/미러링 여백 보정: 없음"
+            else "화면공유/미러링 여백 보정: 상하좌우 ${marginPct}%",
+            14f
+        )
+        row("여백 보정 바꾸기" to {
+            val opts = arrayOf("없음 (화면 꽉 채움) — 기본값", "작게 (3%)", "보통 (6%)", "크게 (10%)")
+            val vals = floatArrayOf(0f, 0.03f, 0.06f, 0.10f)
+            Ui.show(AlertDialog.Builder(this)
+                .setTitle("화면공유·미러링 중 생기는 검은/흰 여백만큼 보정")
+                .setMessage("외부 모니터나 화면공유 창에 여백(레터박스)이 생겨 버튼/시점 좌표가 밀리면, 여백 크기에 맞게 골라 주세요.")
+                .setItems(opts) { _, i -> store.viewportMargin = vals[i]; reloadService(); render() }, false)
+        })
 
         divider()
 
