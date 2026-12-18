@@ -318,7 +318,10 @@ class MapperService : Service(), Bridge.L {
             val scr = Screen.info(context, overlayDisplay.coerceAtLeast(0))
             val lay = pr.layouts[scr.sig] ?: return
             getLocationOnScreen(loc)
-            painter.draw(cv, lay, 0, scr.w.toFloat(), scr.h.toFloat(), loc[0].toFloat(), loc[1].toFloat(), 1f, null)
+            // store.viewportMargin 을 함께 넘겨서, 화면공유/미러링 여백 보정이 켜져 있을 때 HUD에
+            // 보이는 버튼 위치가 실제 터치가 주입되는 위치(ConfigBuilder.build, 같은 Letterbox 기준)와
+            // 어긋나지 않게 한다.
+            painter.draw(cv, lay, 0, scr.w.toFloat(), scr.h.toFloat(), loc[0].toFloat(), loc[1].toFloat(), 1f, null, store.viewportMargin)
         }
     }
 
@@ -335,7 +338,7 @@ class MapperService : Service(), Bridge.L {
         val scr = Screen.info(this, targetDisplay())
         val lay = ConfigBuilder.layoutFor(store, currentProfile(), scr)
         val v = HudView(overlayContext(targetDisplay()))
-        val b = ControlPainter(v.context).bounds(lay, 0, scr.w.toFloat(), scr.h.toFloat()) ?: return
+        val b = ControlPainter(v.context).bounds(lay, 0, scr.w.toFloat(), scr.h.toFloat(), store.viewportMargin) ?: return
         val lp = WindowManager.LayoutParams(
             b.width().toInt().coerceAtLeast(1), b.height().toInt().coerceAtLeast(1), overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

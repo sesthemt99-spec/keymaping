@@ -73,14 +73,18 @@ object AimDrag {
                 ny = cy + dy
             }
         }
+        // 여백 값은 항상 0 이상이어야 한다 — 호출자가 실수로(또는 손상된 설정으로) 음수를 넘기면
+        // 아래 lo/hi 계산이 뒤집혀서 화면 경계 클램프 자체가 무력화될 수 있으므로 방어적으로 막는다.
+        val vmx = viewMarginX.coerceAtLeast(0f)
+        val vmy = viewMarginY.coerceAtLeast(0f)
         if (screenW > 0f) {
-            val lo = (viewMarginX + margin).coerceAtMost(screenW / 2f)
-            val hi = (screenW - viewMarginX - margin).coerceAtLeast(lo)
+            val lo = (vmx + margin).coerceAtMost(screenW / 2f)
+            val hi = (screenW - vmx - margin).coerceAtLeast(lo)
             nx = nx.coerceIn(lo, hi)
         }
         if (screenH > 0f) {
-            val lo = (viewMarginY + margin).coerceAtMost(screenH / 2f)
-            val hi = (screenH - viewMarginY - margin).coerceAtLeast(lo)
+            val lo = (vmy + margin).coerceAtMost(screenH / 2f)
+            val hi = (screenH - vmy - margin).coerceAtLeast(lo)
             ny = ny.coerceIn(lo, hi)
         }
         return Step(nx, ny, recenter)

@@ -25,6 +25,7 @@ import com.personal.padmapper.model.CType
 import com.personal.padmapper.model.Control
 import com.personal.padmapper.model.Keys
 import com.personal.padmapper.model.Layout
+import com.personal.padmapper.model.Letterbox
 import com.personal.padmapper.model.MacroLimits
 import com.personal.padmapper.model.MacroModeKind
 import com.personal.padmapper.model.MacroStep
@@ -59,6 +60,10 @@ class EditorOverlay(
     private lateinit var hint: TextView
     private val W get() = scr.w.toFloat()
     private val H get() = scr.h.toFloat()
+    // 화면공유/미러링 레터박스 여백 보정 비율. ConfigBuilder.build()/엔진의 실시간 드래그 클램프와
+    // 같은 값을 써야, 편집기에서 보이는 위치·끌어 놓는 위치가 실제 플레이 중 터치 주입 위치와
+    // 어긋나지 않는다(Letterbox.map/unmap 왕복 변환).
+    private val margin get() = store.viewportMargin
 
     fun show() {
         root.setBackgroundColor(0x66000000)
@@ -349,7 +354,7 @@ class EditorOverlay(
 
         override fun onDraw(cv: Canvas) {
             getLocationOnScreen(loc)
-            painter.draw(cv, lay, scene, W, H, loc[0].toFloat(), loc[1].toFloat(), 1f, selected)
+            painter.draw(cv, lay, scene, W, H, loc[0].toFloat(), loc[1].toFloat(), 1f, selected, margin)
         }
 
         private fun hit(sx: Float, sy: Float): Control? {
@@ -357,7 +362,7 @@ class EditorOverlay(
             var best: Control? = null; var bestD = Float.MAX_VALUE
             for (c in lay.controls) {
                 if (c.scene != -1 && c.scene != scene) continue
-                val d = hypot(c.x * W - sx, c.y * H - sy)
+                val d = hypot(Letterbox.map(c.x, W, margin) - sx, Letterbox.map(c.y, H, margin) - sy)
                 val r = when (c.type) {
                     CType.STICK -> maxOf(c.size * short * 0.6f, ctx.dp(30).toFloat())
                     CType.AIM -> ctx.dp(30).toFloat()
@@ -371,7 +376,9 @@ class EditorOverlay(
         private fun hitStep(sx: Float, sy: Float): MacroStep? {
             for (c in lay.controls) {
                 if (c.type != CType.MACRO || (c.scene != -1 && c.scene != scene)) continue
-                for (s in c.steps) if (hypot(s.x * W - sx, s.y * H - sy) < ctx.dp(18)) return s
+                for (s in c.steps) {
+                    if (hypot(Letterbox.map(s.x, W, margin) - sx, Letterbox.map(s.y, H, margin) - sy) < ctx.dp(18)) return s
+                }
             }
             return null
         }
@@ -384,21 +391,24 @@ class EditorOverlay(
                     downX = sx; downY = sy; moved = false
                     val rec = recording
                     if (rec != null) {
-                        rec.steps += MacroStep(sx / W, sy / H)
+                        rec.steps += MacroStep(Letterbox.unmap(sx, W, margin), Letterbox.unmap(sy, H, margin))
                         hint.text = "매크로 녹화 중: ${rec.steps.size}개 지점 → 끝나면 여기를 누르세요 ✔"
                         invalidate(); return true
                     }
                     dragStep = hitStep(sx, sy)
                     drag = if (dragStep == null) hit(sx, sy) else null
-                    drag?.let { offX = it.x * W - sx; offY = it.y * H - sy; selected = it }
-                    dragStep?.let { offX = it.x * W - sx; offY = it.y * H - sy }
+                    drag?.let { offX = Letterbox.map(it.x, W, margin) - sx; offY = Letterbox.map(it.y, H, margin) - sy; selected = it }
+                    dragStep?.let { offX = Letterbox.map(it.x, W, margin) - sx; offY = Letterbox.map(it.y, H, margin) - sy }
                     invalidate()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (hypot(sx - downX, sy - downY) > ctx.dp(6)) moved = true
                     if (moved) {
-                        drag?.let { it.x = ((sx + offX) / W).coerceIn(0f, 1f); it.y = ((sy + offY) / H).coerceIn(0f, 1f) }
-                        dragStep?.let { it.x = ((sx + offX) / W).coerceIn(0f, 1f); it.y = ((sy + offY) / H).coerceIn(0f, 1f) }
+                        // 화면 픽셀(sx+offX, sy+offY) → 정규화 좌표. map()의 역변환인 unmap()을 써서,
+                        // 여백 보정이 켜져 있을 때도 끌어 놓은 자리와 저장되는 정규화 좌표가 일치한다
+                        // (unmap() 자체가 결과를 0..1 로 눌러 담으므로 별도 coerceIn 이 필요 없다).
+                        drag?.let { it.x = Letterbox.unmap(sx + offX, W, margin); it.y = Letterbox.unmap(sy + offY, H, margin) }
+                        dragStep?.let { it.x = Letterbox.unmap(sx + offX, W, margin); it.y = Letterbox.unmap(sy + offY, H, margin) }
                         invalidate()
                     }
                 }
