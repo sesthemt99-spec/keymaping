@@ -49,6 +49,9 @@ class MainActivity : Activity(), Bridge.L {
         Bridge.add(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
+        // 지난 세션에서 중단된 채 오래(1시간+) 방치된 .part 다운로드 조각을 정리한다.
+        // 방금 받다 만 조각(이어받기 대상)은 아직 그만큼 오래되지 않았으므로 지워지지 않는다.
+        com.personal.padmapper.update.UpdateManager.cleanupStaleDownloads(applicationContext)
         UpdateUi.autoCheckIfNeeded(this, store) { render() }
     }
 

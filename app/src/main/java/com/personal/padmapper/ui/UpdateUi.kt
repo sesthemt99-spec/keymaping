@@ -2,9 +2,9 @@ package com.personal.padmapper.ui
 
 import android.app.Activity
 import android.app.AlertDialog
-import com.personal.padmapper.update.DownloadState
 import com.personal.padmapper.update.ReleaseInfo
-import com.personal.padmapper.update.UpdateCheckResult
+import com.personal.padmapper.update.UpdateErrorCode
+import com.personal.padmapper.update.UpdateFlowState
 import com.personal.padmapper.update.UpdateInstaller
 import com.personal.padmapper.update.UpdateManager
 import java.io.File
@@ -24,27 +24,31 @@ object UpdateUi {
     /** 설정 화면의 "지금 업데이트 확인" 버튼 */
     fun checkManually(act: Activity, store: Store, onDone: () -> Unit) {
         act.toast("업데이트 확인 중...")
-        UpdateManager.checkForUpdate(act.applicationContext, store, manual = true) { result ->
-            onDone()
-            when (result) {
-                is UpdateCheckResult.UpToDate -> act.toast("최신 버전이에요 (${result.currentVersion})")
-                is UpdateCheckResult.Available -> showAvailableDialog(act, result.release)
-                is UpdateCheckResult.Error -> Ui.show(
-                    AlertDialog.Builder(act).setTitle("업데이트 확인 실패")
-                        .setMessage(result.message)
-                        .setPositiveButton("확인", null),
-                    false
-                )
+        UpdateManager.checkForUpdate(act.applicationContext, store, manual = true) { state ->
+            when (state) {
+                UpdateFlowState.Checking -> {} // 이미 "업데이트 확인 중..." 토스트를 띄웠으므로 조용히 넘어간다
+                is UpdateFlowState.UpToDate -> { onDone(); act.toast("최신 버전이에요 (${state.currentVersion})") }
+                is UpdateFlowState.Available -> { onDone(); showAvailableDialog(act, state.release) }
+                is UpdateFlowState.Failed -> {
+                    onDone()
+                    Ui.show(
+                        AlertDialog.Builder(act).setTitle("업데이트 확인 실패")
+                            .setMessage(state.message)
+                            .setPositiveButton("확인", null),
+                        false
+                    )
+                }
+                else -> onDone() // Downloading/Verifying/ReadyToInstall/Idle 은 확인 단계에서는 오지 않는다
             }
         }
     }
 
     /** 앱 시작 시 자동 확인 (설정이 켜져 있을 때만, 세션당 한 번만 실행됨 — UpdateManager 가 보장) */
     fun autoCheckIfNeeded(act: Activity, store: Store, onDone: () -> Unit = {}) {
-        UpdateManager.checkForUpdateOnceAutomatically(act.applicationContext, store) { result ->
-            onDone()
-            if (result is UpdateCheckResult.Available) showAvailableDialog(act, result.release)
-            // UpToDate/Error 는 자동 확인에서는 조용히 넘어간다 (사용자가 요청한 게 아니므로)
+        UpdateManager.checkForUpdateOnceAutomatically(act.applicationContext, store) { state ->
+            if (state is UpdateFlowState.Available) { onDone(); showAvailableDialog(act, state.release) }
+            else if (state !is UpdateFlowState.Checking) onDone()
+            // UpToDate/Failed 는 자동 확인에서는 조용히 넘어간다 (사용자가 요청한 게 아니므로)
         }
     }
 
@@ -78,25 +82,26 @@ object UpdateUi {
 
         UpdateManager.downloadAndVerify(act.applicationContext, release) { state ->
             when (state) {
-                is DownloadState.Progress -> {
+                is UpdateFlowState.Downloading -> {
                     bar.progress = state.percent
                     val mb = { b: Long -> "%.1f".format(b / 1024f / 1024f) }
                     status.text = "다운로드 중... ${state.percent}% (${mb(state.bytesRead)}MB / ${mb(state.totalBytes)}MB)"
                 }
-                is DownloadState.VerifyingChecksum -> status.text = "체크섬 확인 중..."
-                is DownloadState.Completed -> {
+                is UpdateFlowState.Verifying -> status.text = "체크섬 확인 중..."
+                is UpdateFlowState.ReadyToInstall -> {
                     dialog?.dismiss()
                     promptInstall(act, File(state.filePath))
                 }
-                is DownloadState.Failed -> {
+                is UpdateFlowState.Failed -> {
                     dialog?.dismiss()
+                    val title = if (state.code == UpdateErrorCode.CHECKSUM_MISMATCH) "체크섬 검증 실패" else "다운로드 실패"
                     Ui.show(
-                        AlertDialog.Builder(act).setTitle("다운로드 실패").setMessage(state.message)
+                        AlertDialog.Builder(act).setTitle(title).setMessage(state.message)
                             .setPositiveButton("확인", null),
                         false
                     )
                 }
-                DownloadState.Idle -> {}
+                else -> {} // Idle/Checking/Available/UpToDate 는 다운로드 단계에서는 오지 않는다
             }
         }
     }

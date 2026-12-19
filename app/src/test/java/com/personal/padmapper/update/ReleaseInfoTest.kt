@@ -78,4 +78,58 @@ class ReleaseInfoTest {
         assertEquals("2.0.0", ReleaseInfo.fromJson("""{"tag_name":"V2.0.0"}""").versionName)
         assertEquals("2.0.0", ReleaseInfo.fromJson("""{"tag_name":"2.0.0"}""").versionName)
     }
+
+    // ───────────────────────────── apkAssetFor (ABI 매칭) ─────────────────────────────
+
+    @Test fun apkAssetForReturnsTheSingleApkRegardlessOfName_todaysUniversalBuild() {
+        // 지금의 release.yml 은 ABI 분할 없이 .apk 하나만 올린다 — 이름이 ABI 와 무관해도 그 하나를 쓴다
+        val r = ReleaseInfo.fromJson(sampleJson)
+        val apk = r.apkAssetFor()
+        assertNotNull(apk)
+        assertEquals("padmapper-v1.8.0.apk", apk!!.name)
+    }
+
+    @Test fun apkAssetForPrefersArm64OverUniversalWhenBothPresent() {
+        val json = """{"tag_name":"v1.9.0","assets":[
+            {"name":"padmapper-v1.9.0-universal.apk","browser_download_url":"https://x/u.apk","size":10},
+            {"name":"padmapper-v1.9.0-arm64-v8a.apk","browser_download_url":"https://x/a.apk","size":10}
+        ]}"""
+        val r = ReleaseInfo.fromJson(json)
+        assertEquals("padmapper-v1.9.0-arm64-v8a.apk", r.apkAssetFor()!!.name)
+    }
+
+    @Test fun apkAssetForFallsBackToUniversalWhenPreferredAbiMissing() {
+        val json = """{"tag_name":"v1.9.0","assets":[
+            {"name":"padmapper-v1.9.0-universal.apk","browser_download_url":"https://x/u.apk","size":10},
+            {"name":"padmapper-v1.9.0-x86.apk","browser_download_url":"https://x/x.apk","size":10}
+        ]}"""
+        val r = ReleaseInfo.fromJson(json)
+        assertEquals("padmapper-v1.9.0-universal.apk", r.apkAssetFor()!!.name)
+    }
+
+    @Test fun apkAssetForReturnsNullWhenMultipleApksButNoneMatchPreferredAbis() {
+        val json = """{"tag_name":"v1.9.0","assets":[
+            {"name":"padmapper-v1.9.0-x86.apk","browser_download_url":"https://x/x.apk","size":10},
+            {"name":"padmapper-v1.9.0-armeabi.apk","browser_download_url":"https://x/arm.apk","size":10}
+        ]}"""
+        val r = ReleaseInfo.fromJson(json)
+        assertNull(r.apkAssetFor())
+    }
+
+    @Test fun apkAssetForReturnsNullWhenNoApkAssetAtAll() {
+        val json = """{"tag_name":"v1.0.0","assets":[
+            {"name":"padmapper-v1.0.0.apk.sha256","browser_download_url":"https://x/s","size":64}
+        ]}"""
+        val r = ReleaseInfo.fromJson(json)
+        assertNull(r.apkAssetFor())
+    }
+
+    @Test fun apkAssetForHonorsCustomPreferenceOrder() {
+        val json = """{"tag_name":"v1.9.0","assets":[
+            {"name":"padmapper-v1.9.0-arm64-v8a.apk","browser_download_url":"https://x/a.apk","size":10},
+            {"name":"padmapper-v1.9.0-x86_64.apk","browser_download_url":"https://x/x.apk","size":10}
+        ]}"""
+        val r = ReleaseInfo.fromJson(json)
+        assertEquals("padmapper-v1.9.0-x86_64.apk", r.apkAssetFor(preferredAbis = listOf("x86_64", "arm64-v8a"))!!.name)
+    }
 }
