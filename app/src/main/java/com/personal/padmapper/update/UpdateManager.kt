@@ -19,11 +19,19 @@ object UpdateManager {
     private const val OWNER = "sesthemt99-spec"
     private const val REPO = "keymaping"
 
-    /** GitHub API 403/429 를 받으면 이 시간만큼은 재요청을 쉰다 (양쪽 다 같은 쿨다운을 쓴다) */
-    private const val RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000L
+    /**
+     * 앱 시작 시 이보다 오래된 `.part` 조각은 고아로 간주해 정리한다(릴리스 계약: 24시간).
+     * 이어받기는 asset 파일명으로 자기 자신의 `.part`를 찾아 쓰므로, 막 받다 만 조각(세션 내
+     * 재시도 대상)은 이 기간 안에는 지워지지 않아 서로 충돌하지 않는다.
+     */
+    private const val STALE_PART_MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
-    /** 앱 시작 시 이보다 오래된 .part 조각은 고아로 간주해 정리한다 */
-    private const val STALE_PART_MAX_AGE_MS = 60 * 60 * 1000L
+    /**
+     * 완전히 받아 둔(= `.part` 아닌) APK 캐시 파일을 정리하는 기준(릴리스 계약: 6시간). 이보다
+     * 오래됐으면 이미 설치했거나 설치를 포기한 것으로 보고 지운다. 설치 인텐트를 이미 띄운 파일은
+     * (`Store.lastInstallRequestedApkPath`로 추적) 나이와 무관하게 이 기준과 별개로 즉시 지운다.
+     */
+    private const val COMPLETED_APK_MAX_AGE_MS = 6 * 60 * 60 * 1000L
 
     @Volatile private var checking = false
     @Volatile private var autoCheckedThisSession = false
@@ -60,7 +68,12 @@ object UpdateManager {
                     if (!fetch.etag.isNullOrBlank()) store.lastReleaseEtag = fetch.etag
                 }
                 is ReleaseFetchResult.HttpError -> if (fetch.code == 403 || fetch.code == 429) {
-                    store.updateCheckCooldownUntil = System.currentTimeMillis() + RATE_LIMIT_COOLDOWN_MS
+                    val cooldownMs = rateLimitCooldownMs(
+                        retryAfterSeconds = fetch.retryAfterSeconds,
+                        rateLimitResetEpochSeconds = fetch.rateLimitResetEpochSeconds,
+                        nowMs = System.currentTimeMillis()
+                    )
+                    store.updateCheckCooldownUntil = System.currentTimeMillis() + cooldownMs
                 }
                 else -> {}
             }
@@ -130,16 +143,32 @@ object UpdateManager {
     }
 
     /**
-     * 앱 시작 시 한 번 호출: 오래 전(기본 1시간 이상) 멈춰 있는 `.part` 조각을 정리한다. 이번 세션에서
-     * 막 받기 시작한 `.part`는 아직 그만큼 오래되지 않았으므로 지워지지 않는다 — 이어받기와 "시작 시
-     * 고아 아티팩트 정리"가 서로 충돌하지 않는다.
+     * 앱 시작/재진입 시 한 번 호출: 릴리스 계약의 "앱 시작 시 잔여 아티팩트 정리" 규칙을 따른다.
+     * - 24시간 넘게 멈춰 있는 `.part` 조각(고아로 간주, [partMaxAgeMs]) — 이번 세션에서 막 받기
+     *   시작한 `.part`는 아직 그만큼 오래되지 않았으므로 이어받기와 충돌하지 않는다.
+     * - 6시간 넘은 완전히 받아 둔 APK 캐시 파일([apkMaxAgeMs]) — 그만큼 지나도록 설치하지 않았으면
+     *   더 들고 있을 이유가 없다고 본다.
+     * - 설치 인텐트를 이미 띄운 적 있는 APK([Store.lastInstallRequestedApkPath]) — 나이와 무관하게
+     *   즉시 지운다. 정리 후에는 추적 값을 비워서 같은 파일을 다시 지우려 하지 않게 한다.
+     * - 로컬에 남은 `.sha256` 조각(짝 잃은 체크섬 파일) — 이 클라이언트는 체크섬을 다운로드 중
+     *   메모리로만 받아 비교하고 디스크에 따로 저장하지 않으므로 평소에는 생길 일이 없지만, 방어적으로
+     *   캐시 폴더에 남아 있는 `.sha256` 은 무조건 정리한다(주인이 될 `.apk` 유무와 무관하게).
      */
-    fun cleanupStaleDownloads(ctx: Context, maxAgeMs: Long = STALE_PART_MAX_AGE_MS) {
+    fun cleanupStaleDownloads(
+        ctx: Context,
+        store: Store,
+        partMaxAgeMs: Long = STALE_PART_MAX_AGE_MS,
+        apkMaxAgeMs: Long = COMPLETED_APK_MAX_AGE_MS
+    ) {
         val dir = File(ctx.cacheDir, "updates")
         val files = dir.listFiles() ?: return
         val now = System.currentTimeMillis()
-        for (f in files) {
-            if (f.isFile && f.name.endsWith(".part") && now - f.lastModified() > maxAgeMs) f.delete()
+        val installRequestedPath = store.lastInstallRequestedApkPath
+        val candidates = files.filter { it.isFile }.map { f ->
+            CleanupCandidate(path = f.absolutePath, name = f.name, ageMs = now - f.lastModified())
         }
+        val plan = planCleanup(candidates, installRequestedPath, partMaxAgeMs, apkMaxAgeMs)
+        plan.pathsToDelete.forEach { File(it).delete() }
+        if (plan.clearInstallRequestedFlag) store.lastInstallRequestedApkPath = ""
     }
 }

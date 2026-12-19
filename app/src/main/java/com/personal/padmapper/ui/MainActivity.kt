@@ -49,9 +49,10 @@ class MainActivity : Activity(), Bridge.L {
         Bridge.add(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
-        // 지난 세션에서 중단된 채 오래(1시간+) 방치된 .part 다운로드 조각을 정리한다.
+        // 지난 세션에서 중단된 채 오래(24시간+) 방치된 .part 조각, 6시간 넘은 완료 APK, 이미 설치
+        // 인텐트를 띄운 적 있는 APK, 짝 잃은 .sha256 을 정리한다(릴리스 계약의 "시작 시 정리" 규칙).
         // 방금 받다 만 조각(이어받기 대상)은 아직 그만큼 오래되지 않았으므로 지워지지 않는다.
-        com.personal.padmapper.update.UpdateManager.cleanupStaleDownloads(applicationContext)
+        com.personal.padmapper.update.UpdateManager.cleanupStaleDownloads(applicationContext, store)
         UpdateUi.autoCheckIfNeeded(this, store) { render() }
     }
 
@@ -440,7 +441,9 @@ class MainActivity : Activity(), Bridge.L {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date())
             val file = File(dir, "padmapper_backup_$stamp.json")
             file.writeText(json)
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            // AndroidManifest.xml 의 FileProvider authority 는 자동 업데이트 쪽 요청(릴리스 계약)에
+            // 맞춰 "update_files"로 정했지만, provider 자체는 백업 내보내기와 공용이라 여기도 맞춘다.
+            val uri = FileProvider.getUriForFile(this, "$packageName.update_files", file)
             val send = Intent(Intent.ACTION_SEND).setType("application/json")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

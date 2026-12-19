@@ -47,7 +47,11 @@ object GithubReleaseApi {
                     ReleaseFetchResult.Success(ReleaseInfo.fromJson(body), etag, body)
                 }
                 HttpURLConnection.HTTP_NOT_MODIFIED -> ReleaseFetchResult.NotModified
-                else -> ReleaseFetchResult.HttpError(code)
+                else -> ReleaseFetchResult.HttpError(
+                    code = code,
+                    retryAfterSeconds = conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull(),
+                    rateLimitResetEpochSeconds = conn.getHeaderField("X-RateLimit-Reset")?.trim()?.toLongOrNull()
+                )
             }
         } catch (t: Throwable) {
             val msg = when (t) {
