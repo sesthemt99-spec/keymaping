@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.padmapper"
         minSdk = 28
         targetSdk = 35
-        versionCode = 25
-        versionName = "1.7.17"
+        versionCode = 26
+        versionName = "1.7.18"
     }
 
     // 릴리스 서명 키 우선순위:

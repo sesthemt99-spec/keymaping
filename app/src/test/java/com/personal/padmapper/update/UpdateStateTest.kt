@@ -1,6 +1,7 @@
 package com.personal.padmapper.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +104,113 @@ class UpdateStateTest {
         val state = toFlowState(ReleaseFetchResult.NotModified, "1.7.0", 1, cachedJsonForNotModified = "")
         assertTrue(state is UpdateFlowState.Failed)
         assertEquals(UpdateErrorCode.INVALID_RESPONSE, (state as UpdateFlowState.Failed).code)
+    }
+
+    // ───────────────────────────── rateLimitCooldownMs ─────────────────────────────
+    // 우선순위: Retry-After(초) → X-RateLimit-Reset(epoch 초) → 기본값(15분), 항상 0..6시간으로 clamp.
+
+    @Test fun rateLimitCooldownPrefersRetryAfterOverResetHeader() {
+        val ms = rateLimitCooldownMs(retryAfterSeconds = 30, rateLimitResetEpochSeconds = 999_999_999_999L, nowMs = 0L)
+        assertEquals(30_000L, ms)
+    }
+
+    @Test fun rateLimitCooldownFallsBackToResetHeaderWhenNoRetryAfter() {
+        val ms = rateLimitCooldownMs(retryAfterSeconds = null, rateLimitResetEpochSeconds = 100L, nowMs = 40_000L)
+        // reset 은 epoch 초(100 * 1000 = 100_000ms) - now(40_000ms) = 60_000ms 남음
+        assertEquals(60_000L, ms)
+    }
+
+    @Test fun rateLimitCooldownFallsBackToDefaultWhenNeitherHeaderPresent() {
+        val ms = rateLimitCooldownMs(retryAfterSeconds = null, rateLimitResetEpochSeconds = null, nowMs = 0L)
+        assertEquals(DEFAULT_RATE_LIMIT_COOLDOWN_MS, ms)
+    }
+
+    @Test fun rateLimitCooldownClampsToMaxSixHours() {
+        // 서버가 비정상적으로 긴 Retry-After(24시간)를 주더라도 6시간을 넘기지 않아야 한다
+        val ms = rateLimitCooldownMs(retryAfterSeconds = 24 * 60 * 60, rateLimitResetEpochSeconds = null, nowMs = 0L)
+        assertEquals(MAX_RATE_LIMIT_COOLDOWN_MS, ms)
+    }
+
+    @Test fun rateLimitCooldownClampsNegativeToZeroWhenResetAlreadyPassed() {
+        // X-RateLimit-Reset 이 이미 지난 과거 시각이면 음수가 아니라 0 으로 clamp 돼야 한다
+        val ms = rateLimitCooldownMs(retryAfterSeconds = null, rateLimitResetEpochSeconds = 10L, nowMs = 999_999L)
+        assertEquals(0L, ms)
+    }
+
+    @Test fun rateLimitCooldownIgnoresZeroOrNegativeRetryAfter() {
+        // Retry-After: 0 같은 비정상 값은 무시하고 다음 우선순위(기본값)로 넘어가야 한다
+        val ms = rateLimitCooldownMs(retryAfterSeconds = 0, rateLimitResetEpochSeconds = null, nowMs = 0L)
+        assertEquals(DEFAULT_RATE_LIMIT_COOLDOWN_MS, ms)
+    }
+
+    // ───────────────────────────────── planCleanup ─────────────────────────────────
+
+    private val partMax = 24 * 60 * 60 * 1000L
+    private val apkMax = 6 * 60 * 60 * 1000L
+
+    @Test fun planCleanupKeepsFreshPartFile() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk.part", "a.apk.part", ageMs = 60_000L)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertTrue(plan.pathsToDelete.isEmpty())
+    }
+
+    @Test fun planCleanupDeletesStalePartFileOlderThan24h() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk.part", "a.apk.part", ageMs = partMax + 1)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertEquals(listOf("/u/a.apk.part"), plan.pathsToDelete)
+    }
+
+    @Test fun planCleanupDeletesCompletedApkOlderThan6h() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk", "a.apk", ageMs = apkMax + 1)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertEquals(listOf("/u/a.apk"), plan.pathsToDelete)
+    }
+
+    @Test fun planCleanupKeepsFreshCompletedApk() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk", "a.apk", ageMs = 60_000L)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertTrue(plan.pathsToDelete.isEmpty())
+    }
+
+    @Test fun planCleanupAlwaysDeletesOrphanedSha256RegardlessOfAge() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk.sha256", "a.apk.sha256", ageMs = 1L)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertEquals(listOf("/u/a.apk.sha256"), plan.pathsToDelete)
+    }
+
+    @Test fun planCleanupDeletesInstallRequestedApkRegardlessOfAgeAndClearsFlag() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk", "a.apk", ageMs = 1L)), // 방금 받았어도
+            installRequestedPath = "/u/a.apk", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertEquals(listOf("/u/a.apk"), plan.pathsToDelete)
+        assertTrue(plan.clearInstallRequestedFlag)
+    }
+
+    @Test fun planCleanupClearsInstallRequestedFlagEvenWhenFileAlreadyGone() {
+        // 추적하던 경로가 후보 목록에 아예 없으면(이미 다른 수단으로 사라짐) 그래도 플래그는 비워야 한다
+        val plan = planCleanup(
+            emptyList(), installRequestedPath = "/u/gone.apk", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertTrue(plan.pathsToDelete.isEmpty())
+        assertTrue(plan.clearInstallRequestedFlag)
+    }
+
+    @Test fun planCleanupDoesNotTouchFlagWhenNoInstallWasRequested() {
+        val plan = planCleanup(
+            listOf(CleanupCandidate("/u/a.apk", "a.apk", ageMs = 60_000L)),
+            installRequestedPath = "", partMaxAgeMs = partMax, apkMaxAgeMs = apkMax
+        )
+        assertFalse(plan.clearInstallRequestedFlag)
     }
 }

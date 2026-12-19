@@ -113,30 +113,61 @@ class Store(ctx: Context) {
     fun modeName(sig: String): String? = p.getString("mode_$sig", null)
     fun setModeName(sig: String, name: String) { p.edit().putString("mode_$sig", name).apply() }
 
+    // ── 자가 업데이트 저장 값들: 세 저장소 공통 릴리스 계약(SSOT: Grand-Library RELEASE_CONTRACT.md)의
+    // "저장 네임스페이스" 규칙에 맞춰 "keymaping_updater:" 접두사를 쓴다. 접두사 도입 전에 이미
+    // 저장돼 있던 값을 잃지 않도록, 새 키가 비어 있으면(최초 1회) 옛 키 값을 그대로 읽어 이관한다
+    // (아래 getOrMigrate* 헬퍼). 새로 쓸 때는 항상 새 키로만 저장한다.
+    private fun updaterKey(name: String) = "keymaping_updater:$name"
+
+    private fun getOrMigrateBoolean(name: String, legacyName: String, def: Boolean): Boolean {
+        val newKey = updaterKey(name)
+        if (p.contains(newKey)) return p.getBoolean(newKey, def)
+        return p.getBoolean(legacyName, def)
+    }
+    private fun getOrMigrateLong(name: String, legacyName: String, def: Long): Long {
+        val newKey = updaterKey(name)
+        if (p.contains(newKey)) return p.getLong(newKey, def)
+        return p.getLong(legacyName, def)
+    }
+    private fun getOrMigrateString(name: String, legacyName: String, def: String): String {
+        val newKey = updaterKey(name)
+        if (p.contains(newKey)) return p.getString(newKey, def) ?: def
+        return p.getString(legacyName, def) ?: def
+    }
+
     /** 앱 시작 시 GitHub Releases 에서 자동으로 업데이트를 확인할지 */
     var autoUpdateCheck: Boolean
-        get() = p.getBoolean("autoUpdateCheck", true)
-        set(v) { p.edit().putBoolean("autoUpdateCheck", v).apply() }
+        get() = getOrMigrateBoolean("autoUpdateCheck", "autoUpdateCheck", true)
+        set(v) { p.edit().putBoolean(updaterKey("autoUpdateCheck"), v).apply() }
 
     /** 마지막으로 업데이트를 확인한 시각 (epoch millis, 0 = 확인한 적 없음) */
     var lastUpdateCheckAt: Long
-        get() = p.getLong("lastUpdateCheckAt", 0L)
-        set(v) { p.edit().putLong("lastUpdateCheckAt", v).apply() }
+        get() = getOrMigrateLong("lastUpdateCheckAt", "lastUpdateCheckAt", 0L)
+        set(v) { p.edit().putLong(updaterKey("lastUpdateCheckAt"), v).apply() }
 
     /** 마지막 GitHub Releases 응답의 ETag — If-None-Match 로 보내서 304 Not Modified 시 재다운로드를 피한다 */
     var lastReleaseEtag: String
-        get() = p.getString("lastReleaseEtag", "") ?: ""
-        set(v) { p.edit().putString("lastReleaseEtag", v).apply() }
+        get() = getOrMigrateString("lastReleaseEtag", "lastReleaseEtag", "")
+        set(v) { p.edit().putString(updaterKey("lastReleaseEtag"), v).apply() }
 
     /** 위 ETag 와 짝을 이루는 원본 JSON 응답 캐시. 304 응답일 때 이 캐시를 다시 파싱해서 쓴다 */
     var lastReleaseJson: String
-        get() = p.getString("lastReleaseJson", "") ?: ""
-        set(v) { p.edit().putString("lastReleaseJson", v).apply() }
+        get() = getOrMigrateString("lastReleaseJson", "lastReleaseJson", "")
+        set(v) { p.edit().putString(updaterKey("lastReleaseJson"), v).apply() }
 
     /** GitHub API 가 403(Rate Limit)/429 를 준 뒤, 이 시각(epoch millis)까지는 재요청을 쉰다 */
     var updateCheckCooldownUntil: Long
-        get() = p.getLong("updateCheckCooldownUntil", 0L)
-        set(v) { p.edit().putLong("updateCheckCooldownUntil", v).apply() }
+        get() = getOrMigrateLong("updateCheckCooldownUntil", "updateCheckCooldownUntil", 0L)
+        set(v) { p.edit().putLong(updaterKey("updateCheckCooldownUntil"), v).apply() }
+
+    /**
+     * 설치 인텐트를 막 띄운 APK 파일의 경로. 앱이 다시 시작될 때(설치 완료 후 재실행 포함)
+     * [com.personal.padmapper.update.UpdateManager.cleanupStaleDownloads]가 이 경로를 보고
+     * "이미 설치를 넘겼으니 더 들고 있을 이유가 없는" 캐시 APK 를 정리한다. 빈 문자열 = 없음.
+     */
+    var lastInstallRequestedApkPath: String
+        get() = p.getString(updaterKey("lastInstallRequestedApkPath"), "") ?: ""
+        set(v) { p.edit().putString(updaterKey("lastInstallRequestedApkPath"), v).apply() }
 
     private fun ints(k: String, def: IntArray): IntArray {
         val s = p.getString(k, null) ?: return def

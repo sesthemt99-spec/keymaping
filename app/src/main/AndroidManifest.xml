@@ -52,10 +52,11 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- 자동 업데이트: 캐시에 받은 APK를 content:// URI로 설치 화면에 넘기기 위한 FileProvider -->
+        <!-- 자동 업데이트: 캐시에 받은 APK를 content:// URI로 설치 화면에 넘기기 위한 FileProvider.
+             authority 는 세 저장소 공통 릴리스 계약(Grand-Library RELEASE_CONTRACT.md)에 맞춘 이름이다. -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
+            android:authorities="${applicationId}.update_files"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

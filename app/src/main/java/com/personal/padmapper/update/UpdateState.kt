@@ -11,8 +11,18 @@ sealed class ReleaseFetchResult {
     data class Success(val release: ReleaseInfo, val etag: String? = null, val rawJson: String = "") : ReleaseFetchResult()
     /** If-None-Match 로 보낸 ETag 가 아직 유효함(304) — 서버가 본문을 보내지 않았으므로 캐시를 그대로 쓴다 */
     object NotModified : ReleaseFetchResult()
-    /** 403(Rate Limit), 404(릴리스 없음), 5xx 등 HTTP 오류 */
-    data class HttpError(val code: Int) : ReleaseFetchResult()
+    /**
+     * 403(Rate Limit), 404(릴리스 없음), 5xx 등 HTTP 오류.
+     * @param retryAfterSeconds 응답의 `Retry-After` 헤더(초 단위, 있으면). 쿨다운 길이를 정할 때
+     *   최우선으로 쓴다.
+     * @param rateLimitResetEpochSeconds 응답의 `X-RateLimit-Reset` 헤더(epoch 초, 있으면). `Retry-After`
+     *   가 없을 때 차선으로 쓴다.
+     */
+    data class HttpError(
+        val code: Int,
+        val retryAfterSeconds: Int? = null,
+        val rateLimitResetEpochSeconds: Long? = null
+    ) : ReleaseFetchResult()
     /** DNS 실패, 타임아웃, 기타 IOException 등 */
     data class NetworkError(val message: String) : ReleaseFetchResult()
 }
@@ -74,6 +84,71 @@ enum class UpdateErrorCode {
             else -> UNKNOWN
         }
     }
+}
+
+/** 403/429 쿨다운 길이를 정할 때 쓰는 기본값들(릴리스 계약: 기본 15분, 최대 6시간) */
+const val DEFAULT_RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000L
+const val MAX_RATE_LIMIT_COOLDOWN_MS = 6 * 60 * 60 * 1000L
+
+/**
+ * 순수 함수: 403/429 쿨다운 길이를 결정한다. 우선순위는 `Retry-After`(초) → `X-RateLimit-Reset`
+ * (epoch 초) → 기본값([DEFAULT_RATE_LIMIT_COOLDOWN_MS]) 순이며, 서버가 비정상적으로 긴 값을
+ * 주더라도 [MAX_RATE_LIMIT_COOLDOWN_MS](6시간)를 넘기지 않도록 항상 clamp 한다. 0 이하로 떨어지면
+ * (이미 지난 reset 시각 등) 0 으로 clamp 한다 — 음수 쿨다운으로 인한 오동작을 막는다.
+ */
+fun rateLimitCooldownMs(
+    retryAfterSeconds: Int?,
+    rateLimitResetEpochSeconds: Long?,
+    nowMs: Long,
+    defaultMs: Long = DEFAULT_RATE_LIMIT_COOLDOWN_MS,
+    maxMs: Long = MAX_RATE_LIMIT_COOLDOWN_MS
+): Long {
+    val fromRetryAfter = retryAfterSeconds?.takeIf { it > 0 }?.let { it * 1000L }
+    val fromReset = rateLimitResetEpochSeconds?.let { it * 1000L - nowMs }
+    val raw = fromRetryAfter ?: fromReset ?: defaultMs
+    return raw.coerceIn(0L, maxMs)
+}
+
+/**
+ * [UpdateManager.cleanupStaleDownloads]가 실제 파일을 지우기 전에 "무엇을 지울지"만 결정하는
+ * 순수 표현. 실제 [java.io.File] 대신 이 값들만 보고 판단하므로 Context/디스크 I/O 없이 단위
+ * 테스트가 가능하다.
+ *
+ * @param path 이 후보의 전체 경로(= `Store.lastInstallRequestedApkPath`와 비교하는 키).
+ * @param name 파일명(확장자 판별용, `.part`/`.sha256`).
+ * @param ageMs 마지막 수정 시각으로부터 지금까지 지난 시간(ms).
+ */
+data class CleanupCandidate(val path: String, val name: String, val ageMs: Long)
+
+/** [planCleanup]의 결과: 지울 경로 목록과, `Store.lastInstallRequestedApkPath`를 비워도 되는지. */
+data class CleanupPlan(val pathsToDelete: List<String>, val clearInstallRequestedFlag: Boolean)
+
+/**
+ * 순수 함수: 릴리스 계약의 "앱 시작 시 정리" 규칙을 후보 목록에 적용한다. 우선순위:
+ * 1. 설치 인텐트를 이미 띄운 적 있는 파일(나이 무관, 최우선 — 더 들고 있을 이유가 없음)
+ * 2. `.part` 조각은 [partMaxAgeMs]보다 오래된 것만
+ * 3. `.sha256` 조각은(이 클라이언트는 원래 로컬에 남기지 않지만, 방어적으로) 나이 무관 전부
+ * 4. 그 외(완전히 받아 둔 APK 등)는 [apkMaxAgeMs]보다 오래된 것만
+ *
+ * `installRequestedPath`가 비어 있지 않으면, 후보 목록에 있든 없든(이미 다른 수단으로 사라졌든)
+ * 항상 `clearInstallRequestedFlag = true`를 돌려준다 — 추적을 영원히 들고 있을 이유가 없다.
+ */
+fun planCleanup(
+    candidates: List<CleanupCandidate>,
+    installRequestedPath: String,
+    partMaxAgeMs: Long,
+    apkMaxAgeMs: Long
+): CleanupPlan {
+    val toDelete = mutableListOf<String>()
+    for (c in candidates) {
+        when {
+            installRequestedPath.isNotBlank() && c.path == installRequestedPath -> toDelete += c.path
+            c.name.endsWith(".part", ignoreCase = true) -> if (c.ageMs > partMaxAgeMs) toDelete += c.path
+            c.name.endsWith(".sha256", ignoreCase = true) -> toDelete += c.path
+            c.ageMs > apkMaxAgeMs -> toDelete += c.path
+        }
+    }
+    return CleanupPlan(toDelete, clearInstallRequestedFlag = installRequestedPath.isNotBlank())
 }
 
 /**
