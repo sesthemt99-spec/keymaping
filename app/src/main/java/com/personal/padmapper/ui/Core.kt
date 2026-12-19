@@ -123,6 +123,21 @@ class Store(ctx: Context) {
         get() = p.getLong("lastUpdateCheckAt", 0L)
         set(v) { p.edit().putLong("lastUpdateCheckAt", v).apply() }
 
+    /** 마지막 GitHub Releases 응답의 ETag — If-None-Match 로 보내서 304 Not Modified 시 재다운로드를 피한다 */
+    var lastReleaseEtag: String
+        get() = p.getString("lastReleaseEtag", "") ?: ""
+        set(v) { p.edit().putString("lastReleaseEtag", v).apply() }
+
+    /** 위 ETag 와 짝을 이루는 원본 JSON 응답 캐시. 304 응답일 때 이 캐시를 다시 파싱해서 쓴다 */
+    var lastReleaseJson: String
+        get() = p.getString("lastReleaseJson", "") ?: ""
+        set(v) { p.edit().putString("lastReleaseJson", v).apply() }
+
+    /** GitHub API 가 403(Rate Limit)/429 를 준 뒤, 이 시각(epoch millis)까지는 재요청을 쉰다 */
+    var updateCheckCooldownUntil: Long
+        get() = p.getLong("updateCheckCooldownUntil", 0L)
+        set(v) { p.edit().putLong("updateCheckCooldownUntil", v).apply() }
+
     private fun ints(k: String, def: IntArray): IntArray {
         val s = p.getString(k, null) ?: return def
         return s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()

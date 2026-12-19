@@ -64,4 +64,22 @@ class ChecksumVerifierTest {
     @Test fun parseChecksumTextIgnoresTooShortHexSequence() {
         assertNull(ChecksumVerifier.parseChecksumText("커밋 abc123def456 정도의 짧은 해시는 무시해야 함"))
     }
+
+    // ───────────────────── evaluateChecksum: 검증 통과 전 설치 금지 원칙 ─────────────────────
+
+    @Test fun evaluateChecksumVerifiedWhenExpectedExistsAndMatches() {
+        assertEquals(ChecksumOutcome.Verified, evaluateChecksum(expected = "a".repeat(64), matches = true))
+    }
+
+    @Test fun evaluateChecksumRejectedWhenMismatched() {
+        val outcome = evaluateChecksum(expected = "a".repeat(64), matches = false)
+        assertTrue(outcome is ChecksumOutcome.Rejected)
+    }
+
+    @Test fun evaluateChecksumRejectedWhenExpectedIsMissing_neverSilentlyAllowsInstall() {
+        // 핵심 요구사항: 체크섬 자산/설명 어디에도 체크섬이 없으면(expected == null) "검증 없이 통과"가
+        // 아니라 반드시 거부해야 한다 — 설치 인텐트를 호출하기 전 마지막 방어선이다.
+        val outcome = evaluateChecksum(expected = null, matches = true) // matches 값 자체가 무의미해야 함
+        assertTrue("체크섬이 없으면 matches 값과 무관하게 항상 Rejected 여야 한다", outcome is ChecksumOutcome.Rejected)
+    }
 }

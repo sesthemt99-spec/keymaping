@@ -23,6 +23,28 @@ data class ReleaseInfo(
     /** `.apk` 로 끝나는 첫 번째 자산 (release.yml 이 올리는 릴리스 APK) */
     fun apkAsset(): ReleaseAsset? = assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
 
+    /**
+     * ABI 를 고려해 이 기기에 맞는 APK 자산을 고른다.
+     *
+     * - 지금처럼(`release.yml`이 ABI 분할 없이 universal 단일 APK 만 올리는 경우) `.apk` 자산이
+     *   하나뿐이면 ABI 이름과 무관하게 그 하나를 그대로 쓴다 — 기존 동작과 100% 동일하다.
+     * - 나중에 여러 ABI 로 분할 빌드하게 되면, [preferredAbis] 순서대로 자산 이름에 해당 ABI
+     *   문자열이 들어 있는지(대소문자 무관) 검사해 가장 먼저 맞는 것을 고른다.
+     * - `.apk` 자산이 여러 개인데 [preferredAbis] 중 어느 것과도 안 맞으면 `null`을 돌려준다 —
+     *   호출자는 이를 "이 기기에서 쓸 수 있는 자산이 없음"(UNSUPPORTED_ABI)으로 처리해야 한다.
+     *
+     * @param preferredAbis ABI 우선순위. 기본값은 요청된 계약대로 `arm64-v8a` → `universal`.
+     */
+    fun apkAssetFor(preferredAbis: List<String> = listOf("arm64-v8a", "universal")): ReleaseAsset? {
+        val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apks.size <= 1) return apks.firstOrNull()
+        for (abi in preferredAbis) {
+            val match = apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            if (match != null) return match
+        }
+        return null
+    }
+
     /** 주어진 자산과 짝을 이루는 체크섬 자산 (`<apk 이름>.sha256`) */
     fun checksumAssetFor(apk: ReleaseAsset): ReleaseAsset? =
         assets.firstOrNull { it.name.equals("${apk.name}.sha256", ignoreCase = true) }

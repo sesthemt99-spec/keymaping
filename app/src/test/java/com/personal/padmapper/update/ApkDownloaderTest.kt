@@ -68,4 +68,30 @@ class ApkDownloaderTest {
         assertTrue(ApkDownloader.networkErrorMessage(SocketTimeoutException()).contains("시간 초과"))
         assertTrue(ApkDownloader.networkErrorMessage(RuntimeException("boom")).contains("boom"))
     }
+
+    // ───────────────────────────── classifyIOException ─────────────────────────────
+
+    @Test fun classifiesUnknownHostAndTimeoutAsNetwork() {
+        assertEquals(UpdateErrorCode.NETWORK, ApkDownloader.classifyIOException(UnknownHostException()))
+        assertEquals(UpdateErrorCode.NETWORK, ApkDownloader.classifyIOException(SocketTimeoutException()))
+    }
+
+    @Test fun classifiesOutOfSpaceIOExceptionAsStorageFull() {
+        val t = java.io.IOException("No space left on device")
+        assertEquals(UpdateErrorCode.STORAGE_FULL, ApkDownloader.classifyIOException(t))
+    }
+
+    @Test fun classifiesKoreanOutOfSpaceMessageAsStorageFull() {
+        val t = java.io.IOException("저장 용량이 부족합니다")
+        assertEquals(UpdateErrorCode.STORAGE_FULL, ApkDownloader.classifyIOException(t))
+    }
+
+    @Test fun classifiesOtherIOExceptionAsDownloadInterrupted() {
+        val t = java.io.IOException("Connection reset")
+        assertEquals(UpdateErrorCode.DOWNLOAD_INTERRUPTED, ApkDownloader.classifyIOException(t))
+    }
+
+    @Test fun classifiesNonIOExceptionAsUnknown() {
+        assertEquals(UpdateErrorCode.UNKNOWN, ApkDownloader.classifyIOException(RuntimeException("boom")))
+    }
 }

@@ -8,10 +8,19 @@ name: Release
 # 그 외에 "Actions" 탭에서 "Run workflow" 로 수동 실행(workflow_dispatch)도 가능하다.
 # 브랜치 선택란 기본값은 저장소 기본 브랜치(main)이며, 수동 실행 시에는 PR 제목의
 # "[release]" 조건과 merged 조건을 보지 않고 바로 릴리스 빌드를 다시 돌린다.
+#
+# 로컬 테스트/RC 빌드: `v1.8.0-rc1`, `v1.8.0-beta2` 처럼 하이픈(-)이 붙은 프리릴리즈 태그를 직접
+# 푸시하면 아래 release-test-tag 잡이 돈다. 이 태그 패턴(`v*-*`)은 위 release 잡이 자동으로
+# 만들어 푸시하는 `vX.Y.Z` 정식 태그(하이픈 없음)와 절대 겹치지 않으므로, 정식 릴리스 자동화와
+# 충돌·중복 실행될 일이 없다. 또한 GitHub Releases 는 이 잡이 prerelease: true 로 만들기 때문에
+# `/releases/latest`(앱의 자가 업데이트 조회 대상)에도 절대 잡히지 않는다.
 on:
   pull_request:
     types: [closed]
     branches: [main]
+  push:
+    tags:
+      - "v*-*"
   workflow_dispatch:
     inputs:
       reason:
@@ -25,7 +34,7 @@ permissions:
 jobs:
   release:
     name: 버전 태그 · 서명 빌드 · GitHub Release
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(github.event.pull_request.title, '[release]'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.title, '[release]'))
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 체크아웃 (태그 전체 이력 포함)
@@ -70,7 +79,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --tags
-          LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n1 || true)"
+          # 정식 버전 태그(vX.Y.Z)만 본다 — v1.8.0-rc1 같은 하이픈 붙은 테스트/프리릴리즈 태그가
+          # 섞여 들어와서 "최신 버전"/다음 버전 계산을 어지럽히지 않도록 정확히 anchor 매칭한다.
+          LATEST_TAG="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
           [ -z "$LATEST_TAG" ] && LATEST_TAG="v0.0.0"
           LATEST_VER="${LATEST_TAG#v}"
 
@@ -166,6 +177,118 @@ jobs:
           body: |
             ${{ steps.trigger.outputs.desc }}
             자세한 변경 사항은 [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)를 참고하세요.
+          files: |
+            ${{ steps.artifact.outputs.apk }}
+            ${{ steps.artifact.outputs.checksum }}
+
+  release-test-tag:
+    name: (RC/테스트) 태그 기준 서명 빌드 · 프리릴리즈
+    # v*-* 태그 푸시로만 돈다. 위 release 잡이 만드는 vX.Y.Z(하이픈 없음) 태그와는 패턴이 겹치지
+    # 않으므로, 같은 이벤트에서 두 잡이 동시에 도는 일은 없다(release 잡은 이 패턴에 안 걸리고,
+    # 이 잡은 pull_request/workflow_dispatch 로는 안 돈다).
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: JDK 17 설정
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK 라이선스 동의 및 패키지 확인
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort | tail -n1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Gradle 캐시
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: gradlew 실행 권한 부여
+        run: chmod +x ./gradlew
+
+      - name: 태그를 버전 SSOT 로 반영
+        id: ver
+        # 이 잡만은 태그(GITHUB_REF_NAME, 예: v1.8.0-rc1)가 버전의 단일 소스(SSOT)다 — 별도로
+        # "다음 버전 계산"을 하지 않고 태그를 그대로 쓴다. versionName 에는 태그의 버전 부분을
+        # 반영해 테스터가 설정 화면에서 "1.8.0-rc1"을 바로 확인할 수 있게 하고, versionCode 는
+        # 건드리지 않는다(이 빌드는 prerelease 라 자가 업데이트 조회 대상(/releases/latest)에
+        # 잡히지 않으므로, versionCode 단조 증가를 굳이 맞출 필요가 없다).
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          sed -i "s/versionName = \"[^\"]*\"/versionName = \"${VERSION}\"/" app/build.gradle.kts
+          grep -E 'versionCode|versionName' app/build.gradle.kts
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: 단위 테스트
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: 릴리스 키스토어 복원 (Repository secrets)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "path=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "⚠️ SIGNING_KEY_STORE_BASE64 시크릿이 없어 디버그 키로 대체 서명합니다."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 디버그 키스토어 준비 (시크릿 없을 때의 안전한 대체 서명용)
+        if: steps.keystore.outputs.found != 'true'
+        run: |
+          set -euo pipefail
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$(dirname "$KS")"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: 릴리스 APK 빌드 (서명)
+        env:
+          SIGNING_KEY_STORE_PATH: ${{ steps.keystore.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: 체크섬 생성
+        id: artifact
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
+          OUT="padmapper-${{ steps.ver.outputs.tag }}.apk"
+          cp "$APK" "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "checksum=$OUT.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release 생성 (프리릴리즈)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: PadMapper ${{ steps.ver.outputs.tag }} (테스트)
+          prerelease: true
+          body: |
+            `${{ steps.ver.outputs.tag }}` 태그 푸시로 생성된 테스트(프리릴리즈) 빌드입니다.
+            정식 릴리스가 아니며, 앱의 자가 업데이트는 이 빌드를 받아오지 않습니다
+            (GitHub Releases의 "최신 릴리스" 조회는 프리릴리즈를 제외합니다).
           files: |
             ${{ steps.artifact.outputs.apk }}
             ${{ steps.artifact.outputs.checksum }}
