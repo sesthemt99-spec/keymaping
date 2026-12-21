@@ -25,7 +25,7 @@ object UpdateInstaller {
 
     /** FileProvider URI로 패키지 설치 화면을 연다 */
     fun install(ctx: Context, apkFile: File) {
-        // 세 저장소 공통 릴리스 계약(Grand-Library RELEASE_CONTRACT.md)이 요구하는 authority 이름.
+        // 두 저장소(Grand-Library/keymaping) 공통 릴리스 계약(Grand-Library RELEASE_CONTRACT.md)이 요구하는 authority 이름.
         // AndroidManifest.xml 의 <provider android:authorities> 와 반드시 같은 값이어야 한다.
         val authority = "${ctx.packageName}.update_files"
         val uri = FileProvider.getUriForFile(ctx, authority, apkFile)

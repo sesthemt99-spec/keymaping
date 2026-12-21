@@ -113,7 +113,7 @@ class Store(ctx: Context) {
     fun modeName(sig: String): String? = p.getString("mode_$sig", null)
     fun setModeName(sig: String, name: String) { p.edit().putString("mode_$sig", name).apply() }
 
-    // ── 자가 업데이트 저장 값들: 세 저장소 공통 릴리스 계약(SSOT: Grand-Library RELEASE_CONTRACT.md)의
+    // ── 자가 업데이트 저장 값들: 두 저장소(Grand-Library/keymaping) 공통 릴리스 계약(SSOT: Grand-Library RELEASE_CONTRACT.md)의
     // "저장 네임스페이스" 규칙에 맞춰 "keymaping_updater:" 접두사를 쓴다. 접두사 도입 전에 이미
     // 저장돼 있던 값을 잃지 않도록, 새 키가 비어 있으면(최초 1회) 옛 키 값을 그대로 읽어 이관한다
     // (아래 getOrMigrate* 헬퍼). 새로 쓸 때는 항상 새 키로만 저장한다.
