@@ -125,16 +125,24 @@ export ANDROID_HOME=/path/to/android-sdk
 ## GitHub Actions 자동화
 
 - **CI** (`.github/workflows/ci.yml`): `main`으로의 PR·푸시마다 `lintRelease` → `testReleaseUnitTest` → `assembleRelease`(APK 빌드 검증)를 자동 실행해요. 서명 시크릿이 없어도 디버그 키로 대체 서명되어 항상 빌드가 끝까지 통과해요.
-- **릴리스** (`.github/workflows/release.yml`): PR **제목에 `[release]`가 포함된 채로 `main`에 머지**되면 자동으로
-  1. `CHANGELOG.md`의 최상단 버전(또는 최근 태그 기준 패치 버전 자동 증가)으로 다음 버전을 정하고
-  2. `app/build.gradle.kts`의 `versionCode`/`versionName`을 반영해 서명된 릴리스 APK를 빌드하고 (GitHub Secrets의 키스토어가 있으면 그걸로, 없으면 디버그 서명으로 안전하게 대체)
-  3. `vX.Y.Z` 태그와 GitHub Release를 만들어 APK + SHA-256 체크섬을 첨부해요.
+- **릴리스** (`.github/workflows/release.yml`): 버전 기준은 `app/build.gradle.kts`의 `versionName`(= `vX.Y.Z` 태그)이에요. 워크플로는 버전을 계산하거나 올리지 않고, 자동 커밋도 남기지 않아요. PR이 `main`에 병합될 때 아래 중 **하나라도** 맞으면 자동으로 태그 → 고정 키 서명 빌드 → GitHub Release(APK + `.sha256`)를 한 번에 진행해요.
+  1. PR 제목에 `[release]`가 있음 (대소문자 무관)
+  2. `versionName`이 기존 최신 정식 태그(`vX.Y.Z`)보다 높음
 
-  실제 서명 키로 릴리스하려면 저장소 **Settings → Secrets and variables → Actions**에 다음을 등록하세요 (없으면 디버그 서명으로 대체되어 배포만 안 될 뿐 워크플로 자체는 실패하지 않아요). **자동 업데이트 기능이 서명 키 일관성에 의존하므로, 한 번 등록한 뒤로는 키를 바꾸지 마세요**(바꾸면 기존 사용자들이 자동 업데이트로 설치하지 못해요):
+  - **예외**: PR 제목에 `[no-release]` 또는 `[skip release]`가 있으면 버전이 올라가도 태그·Release를 건너뛰어요.
+  - 같은 `vX.Y.Z` 태그가 이미 있거나 `versionName`이 최신 태그보다 낮으면 실패하지 않고 태그·Release만 건너뛰어요.
+  - 그 밖의 병합(문서·CI 수정, 버전 변동 없음)은 CI 워크플로의 빌드·테스트만 돌아요.
+  - Release 본문은 `CHANGELOG.md`의 해당 버전 절(`## X.Y.Z`)을 우선 사용해요(없으면 링크로 대신).
+  - Actions 탭의 **Run workflow**(수동 실행)도 그대로 쓸 수 있어요(현재 `versionName`으로 릴리스, 같은 태그가 있으면 건너뜀).
+  - `v1.8.0-rc.1`처럼 하이픈이 붙은 태그를 직접 푸시하면 프리릴리즈로만 올라가요(자가 업데이트 대상 아님).
+
+  릴리스는 저장소 **Settings → Secrets and variables → Actions**의 고정 키로만 서명해요. 아래 시크릿이 하나라도 없거나 APK 서명 인증서가 키스토어와 다르면 **릴리스 잡이 실패하고 Release에 올리지 않아요**(CI 빌드 검증은 시크릿 없이 디버그 키로 계속 통과해요). **자동 업데이트가 서명 키 일관성에 의존하므로, 한 번 등록한 뒤로는 키를 바꾸지 마세요**:
   - `SIGNING_KEY_STORE_BASE64` — 키스토어 파일(.jks)을 `base64`로 인코딩한 값
   - `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`
 
-  **릴리스 절차**: 기능 PR을 평소대로 올리고 머지한 뒤, `CHANGELOG.md`에 다음 버전 항목을 추가하는 PR을 만들면서 **PR 제목에 `[release]`를 포함**시키세요(예: `[release] 1.7.0`). 그 PR이 `main`에 머지되는 순간 위 과정이 자동으로 진행돼요.
+  태그 푸시가 403으로 막히면 **Settings → Actions → General → Workflow permissions**가 *Read and write*인지, 태그 Ruleset에 GitHub Actions 예외가 있는지 확인하세요.
+
+  **릴리스 절차**: PR 안에서 `versionName`/`versionCode`를 올리고 `CHANGELOG.md`에 `## X.Y.Z` 절을 추가한 뒤 병합하면 돼요(제목에 `[release]`를 붙여도 되고, 버전만 올려도 자동 발행). 버전은 올리지만 아직 발행하지 않으려면 제목에 `[no-release]`를 붙이세요.
 
 ## 패치 노트
 
